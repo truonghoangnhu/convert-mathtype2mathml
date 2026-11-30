@@ -1,0 +1,191 @@
+{
+  "snapshot_date": "2026-11-30",
+  "scope": "the same 265 identified MathType occurrences in five original exams; 250 accepted, 6 retained OLE, 9 presentation limitations",
+  "parent_snapshot": {
+    "path": "docs/acceptance/dsmt4-2026-11-24",
+    "result": "238 accepted, 27 needs_review",
+    "sha256sums_sha256": "c55ade12376ba5031fcfa5991848573c27e0acebd52cd68ef3a2ee97b9d574b6",
+    "note": "kept unchanged as the record of the 2026-11-24 release"
+  },
+  "promoted": {
+    "ids": [
+      "li013",
+      "li014",
+      "tn023",
+      "tn024",
+      "tn025",
+      "tn026",
+      "tn027",
+      "tn028",
+      "tn029",
+      "tn030",
+      "tn031",
+      "tn032"
+    ],
+    "from": "needs_review / retained_ole",
+    "to": "accepted / omml",
+    "decision": "owner decision on 2026-11-30 after individual UI evidence on both routes"
+  },
+  "carried_forward": {
+    "rows": 253,
+    "carried_forward_from": "docs/acceptance/dsmt4-2026-11-24/ledger.csv",
+    "basis": "The Word output of the five exams differs from the parent output only in word/document.xml, paragraphs 91 (Li_Nghe_An_L5) and 125, 128 (TN-THPT-2026); the ledger rows in those paragraphs are exactly the 12 promoted ids. Toan_TQB_HN_Lx, Hoa_Ha_Noi_L1 and Thi_Thu_TN_CN are identical to the parent output in every ZIP part.",
+    "comparison_report": "out/dsmt4-closeout-pr-20261130/corpus-32.json",
+    "comparison_report_sha256": "15a448816bda042d4694055d017612ea7e3d8bb291954f30e0a2b7db97fca623",
+    "paragraph_report": "out/dsmt4-closeout-pr-20261130/paragraph-checks.json",
+    "paragraph_report_sha256": "53bdf568734d2675891eea32fc1eb2f97dd13d2b09a73dc4469ccba8b2185f32",
+    "note": "No UI was run again for these rows; their decisions and evidence are those of the parent snapshot."
+  },
+  "code": {
+    "merge_commit": "357b6081100597749c4f9d021638f01bdd88a3e5",
+    "pull_request": "https://github.com/truonghoangnhu/convert-mathtype2mathml/pull/14",
+    "reviewed_head": "065b319c0525b889cda96b64606eeccbc27c9df9",
+    "tree_note": "the merge commit and the reviewed head have the same tree",
+    "ci_run_on_merge_commit": "https://github.com/truonghoangnhu/convert-mathtype2mathml/actions/runs/46360807257",
+    "output_jar": {
+      "path": "work/dsmt4-closeout-pr-20261130/closeout.jar",
+      "sha256": "2909327f2a34a35bf8e32d0042b35dea0800d1e5b7a8da6f9c9d758aa776ba00",
+      "built_from": "working tree at f99277ee2165220839eeae7375fcb2171a81bb8d plus the uncommitted diff with sha256 405dc4ddde12045871beb491435dcdb0e50d12610267e86f2eeed0a56b59e6e9 and the two new source files; that content was committed unchanged as 065b319",
+      "build_log": "work/dsmt4-closeout-pr-20261130/test-logs/10-mvn-package.log"
+    }
+  },
+  "files": [
+    {
+      "exam": "Li_Nghe_An_L5",
+      "source": "in/Li_Nghe_An_L5.docx",
+      "source_sha256": "8c10388aab89850396946c1a5db9f1ff5094a0954aca617be433deab44f3f40e",
+      "word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Li_Nghe_An_L5-omml.docx",
+      "word_output_sha256": "87c9fb56eaf5ce726d32fd3d51f66e47efb1add3997f79c21ed43fc45a6b8c09",
+      "ledger_rows": 18,
+      "parent_word_output": "out/dsmt4-a7-integration-20261122/corpus/patched/Li_Nghe_An_L5-omml.docx",
+      "parent_word_output_sha256": "4cdea8ca6510e22c97b62cb9269e955c0f362ad1f97609cde02369e7fdbfd698",
+      "same_zip_parts_as_parent_output": false,
+      "changed_paragraphs_of_word_document_xml": [
+        91
+      ]
+    },
+    {
+      "exam": "Thi_Thu_TN_CN",
+      "source": "in/Thi_Thu_TN_CN.docx",
+      "source_sha256": "e97ba7550a8aaf56cd68e6242b9a2d4dce5d67c2c1547c18565f22c88aa37471",
+      "word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Thi_Thu_TN_CN-omml.docx",
+      "word_output_sha256": "e97ba7550a8aaf56cd68e6242b9a2d4dce5d67c2c1547c18565f22c88aa37471",
+      "ledger_rows": 0,
+      "parent_word_output": "out/dsmt4-a7-integration-20261122/corpus/patched/Thi_Thu_TN_CN-omml.docx",
+      "parent_word_output_sha256": "e97ba7550a8aaf56cd68e6242b9a2d4dce5d67c2c1547c18565f22c88aa37471",
+      "same_zip_parts_as_parent_output": true,
+      "changed_paragraphs_of_word_document_xml": []
+    },
+    {
+      "exam": "Toan_TQB_HN_Lx",
+      "source": "in/Toan_TQB_HN_Lx.docx",
+      "source_sha256": "bc477d2dd60f1bb9d58d3b438adf2be26145bdf122ae8666027b38d4ca5a1361",
+      "word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Toan_TQB_HN_Lx-omml.docx",
+      "word_output_sha256": "e5b939fb03883d396c7706b98fedee116b394d7bccb0970be5d86f68841af8c1",
+      "ledger_rows": 115,
+      "parent_word_output": "out/dsmt4-a7-integration-20261122/corpus/patched/Toan_TQB_HN_Lx-omml.docx",
+      "parent_word_output_sha256": "b14c2a8135ff63b60e8111195b40e23b2b551e8ffb6ddf8bb58fc2638266cbaa",
+      "same_zip_parts_as_parent_output": true,
+      "changed_paragraphs_of_word_document_xml": []
+    },
+    {
+      "exam": "TN-THPT-2026",
+      "source": "in/TN-THPT-2026.docx",
+      "source_sha256": "195bc2ee27740c1cb22ecb9721f9ac468dc425de57b61f2c5cf9cf0d2ab7eff5",
+      "word_output": "out/dsmt4-closeout-pr-20261130/after/patched/TN-THPT-2026-omml.docx",
+      "word_output_sha256": "341de01f3cb72b88849ae868256818c3683aa01004e163a536bd5eda4690a39b",
+      "ledger_rows": 32,
+      "parent_word_output": "out/dsmt4-a7-integration-20261122/corpus/patched/TN-THPT-2026-omml.docx",
+      "parent_word_output_sha256": "54396dc2658a49fc736da7488b5b8b5c4fe5d7f8620090026eb4ceb6a5c6917b",
+      "same_zip_parts_as_parent_output": false,
+      "changed_paragraphs_of_word_document_xml": [
+        125,
+        128
+      ]
+    },
+    {
+      "exam": "Hoa_Ha_Noi_L1",
+      "source": "in/Hoa_Ha_Noi_L1.docx",
+      "source_sha256": "cc54193ced785512df2f9e2e416a2a8ccaaf9eaf3ddb8148910d60e6ec472a4e",
+      "word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Hoa_Ha_Noi_L1-omml.docx",
+      "word_output_sha256": "af23b270669022f0d7ab3a351bed17ac8915d8cd490be6df420e557a9d851d91",
+      "ledger_rows": 100,
+      "parent_word_output": "out/dsmt4-a7-integration-20261122/corpus/patched/Hoa_Ha_Noi_L1-omml.docx",
+      "parent_word_output_sha256": "8ea0507e9568834e98b7e05f30d5f792374840064354663fe3e133b34b2b2170",
+      "same_zip_parts_as_parent_output": true,
+      "changed_paragraphs_of_word_document_xml": []
+    }
+  ],
+  "outside_scope": "Three further conversions in LI-12-So-GD-Bac-Ninh-25-26 (paragraph 104) come from the same code change; that exam is not one of the five and is not counted here.",
+  "ui_evidence": {
+    "directory": "out/dsmt4-ui-acceptance-12-20261130",
+    "files_sha256": {
+      "report.md": "b3206eff0914c0e216d7a3ccddacbc466fa14d586b4625ec08b401c2fb323ca8",
+      "cases.csv": "e05ed0e8c13fef706c8fa58d8ed0f5d2f838ee556f0717aa9283aab19d7cab55",
+      "evidence.json": "32490a0779c6813976f68d8baf03fb2a25a78ee10684278615f6d4bc53a27d90",
+      "word/package-check.json": "3bf2abb9d9ffd5724ed8e51ba3bef39380dba64a3f7833495270ac2333e37b84",
+      "writer-math/package-check.json": "a9ad680e40e9f0c722da19fb55e60a8013046a9d7b6e11006ed69a27969ed3f5"
+    },
+    "cycles": {
+      "counted": 24,
+      "word_pass": 12,
+      "writer_math_pass": 12,
+      "both_routes_pass": 12,
+      "not_counted": "2 cycles on the QA-only prescript candidate for tn027/tn030 and the discarded attempts under _explore/"
+    },
+    "method": "Real application UI driven by an agent through macOS: key presses and menu clicks sent with System Events, a real mouse double-click to open the in-place LibreOffice Math editor, a window screenshot at every stage that was looked at. Not a human hand, not a headless run, no content replaced through an API.",
+    "applications": {
+      "macos": "27.0.1 (26A434)",
+      "word": "16.115.1",
+      "libreoffice": "26.8.0.3"
+    },
+    "word_route": "DOCX with the OMML written by the converter. The canonical Word output is the unedited file listed under files; each QA copy differs from it by one test token and is not an output.",
+    "writer_route": "ODT whose formulas are embedded LibreOffice Math objects built from the selected MathML sidecar with the current adapter. This is neither a Writer round trip of the DOCX nor a standalone LibreOffice Math UI session; the ledger columns writer_docx and lo_math_ui_isolated are not changed by it.",
+    "writer_headless_check": {
+      "standalone_import_equals_document_formula": "12/12",
+      "report": "work/dsmt4-acceptance-250-20261130/standalone-import.json",
+      "note": "read-only headless load on 2026-11-30, same meaning as the writer_in_document check of the parent snapshot"
+    },
+    "not_run": [
+      "zero-edit Word re-save XML comparison for the 12 ids (word_resave_xml)",
+      "hand-driven UI",
+      "Writer Navigator selection",
+      "mouse click into the equation in Word"
+    ]
+  },
+  "writer_adapter": {
+    "path": "scripts/transpect/prepare_libreoffice_mathml.py",
+    "sha256": "6cf411865a725843d33db7d08a3fb42cbff686465e264b659186c64cbb0d4cd6",
+    "state": "unchanged, identical to the merge commit",
+    "note": "tn027 and tn030 were accepted on this adapter: Commands are { { } ^ 238 _ 94 \"Pu\" }, both scripts on an empty group before Pu, display equal to the source. The QA-only prescript candidate was run separately and took no part in the decision."
+  },
+  "historical_from_parent": {
+    "converter_commit_of_parent_outputs": "12ed317",
+    "production_baseline_of_parent": "out/dsmt4-a7-integration-20261122/corpus/",
+    "external_runtime": {
+      "repository": "https://github.com/transpect/calabash-frontend.git",
+      "commit": "a4cf3ae17cf117100447744e285b92fce9e3699d",
+      "submodules": [
+        "7b243403201dd5fdcc740361760f727c080263bc distro (heads/master)",
+        " 14d28d6a0f1093e7e548fcbd8a30b977994c4145 extensions/transpect/image-props-extension (heads/master)",
+        " 2a8a110f2f76fc2ff45082843b0f7941b1e43d18 extensions/transpect/image-transform-extension (heads/master)",
+        " f57c9429f882bcc510fd5dad7465aada4938f7d6 extensions/transpect/mathtype-extension (f57c942)",
+        " 6bd746055356c822fc00c646511e4dff9af1a454 extensions/transpect/rng-extension (heads/master)",
+        " c2e0fa8f0e6516cfdfad5a6eadb72814672c4daf extensions/transpect/svn-extension (heads/master)",
+        " d867e2eea5d79b77f35f084dfe56a2b9f08c3096 extensions/transpect/unzip-extension (heads/master)"
+      ],
+      "jar_files": [
+        {
+          "path": "distro/xmlcalabash-1.4.1-100.jar",
+          "sha256": "8229e5d000996f3828f6854a5a7b2fb7d64755780f02cbc4cdc2b74fecedb808"
+        },
+        {
+          "path": "distro/lib/Saxon-HE-10.8.jar",
+          "sha256": "2b91447ca85707f779e3ae4a7986158c308cf4f313cf05a98b320ced8a56fc54"
+        }
+      ]
+    },
+    "note": "The MathML sidecars used by both snapshots were produced by this external runtime; it was not run again for this snapshot."
+  },
+  "local_application_evidence": "Original exams, converted documents, QA copies, screenshots and journals are local artifacts identified by the hashes above; none of them is part of this repository snapshot."
+}

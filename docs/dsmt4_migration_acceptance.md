@@ -3,6 +3,38 @@
 DSMT4 migration is active; verified decoding scope remains evidence-based.
 This procedure implements [the support policy](./support_scope_policy.md).
 
+## Acceptance update (2026-11-30)
+
+The [2026-11-30 snapshot](./acceptance/dsmt4-2026-11-30/README.md) covers the same 265
+occurrences. Twelve move from `needs_review` to `accepted`; the other 253 decisions are
+carried forward from the 2026-11-24 snapshot, which is kept unchanged below.
+
+- **accepted 250** (Hóa 95, Toán 112, TN 32, Lý 11), **needs_review 15**, failed 0,
+  unsupported 0. The 15 are 6 retained OLE objects (li001, li002, li003, li010, li011,
+  li012) and the 9 recorded presentation limitations.
+- **Promoted:** li013, li014 and tn023–tn032. They were retained OLE on 2026-11-24 and
+  became OMML with PR #14 (prescript normalization and the bounded native-OMML
+  paragraph rule).
+- **Output:** 259 occurrences are native OMML and 6 keep the source OLE.
+- **Evidence for the twelve:** each one was checked individually on Word (DOCX/OMML) and
+  inside a Writer document with embedded LibreOffice Math: display against the source,
+  one token edited in the formula on a QA copy, save, close, reopen through the UI,
+  still editable, and a package check that only that formula changed. 24 cycles, all
+  passed. The UI was driven by an agent through macOS on the real application windows;
+  it was not a human hand and not a headless run. Steps are listed per occurrence in
+  [ui-acceptance.csv](./acceptance/dsmt4-2026-11-30/ui-acceptance.csv).
+- **Not run for the twelve:** a zero-edit Word re-save XML comparison, a Writer round
+  trip of the DOCX, and a standalone LibreOffice Math UI session.
+- **tn027, tn030:** accepted on the current Writer adapter, whose Commands keep both
+  scripts on an empty group before Pu; the display equals the source. The adapter is
+  unchanged.
+- **Carried decisions:** the new Word outputs differ from the 2026-11-24 outputs only
+  in three paragraphs of two exams, which hold exactly these twelve occurrences. No UI
+  was run again for the other 253.
+
+Scope is unchanged: acceptance covers these 265 occurrences only. Three further
+conversions from PR #14 in another exam of the 32-exam corpus are outside it.
+
 ## Final status (2026-11-24)
 
 This is the closing snapshot for the 265 MathType occurrences in the five original

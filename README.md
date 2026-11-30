@@ -22,12 +22,16 @@ recovery path; preserve these objects until faithful decoding is demonstrated.
 ## Support and acceptance
 
 Delivery instructions: [DSMT4 release guide](./docs/dsmt4_delivery_guide.md).
-Portable evidence: [versioned 265-occurrence acceptance snapshot](./docs/acceptance/dsmt4-2026-11-24/README.md).
+Portable evidence: [265-occurrence acceptance snapshot, 2026-11-30](./docs/acceptance/dsmt4-2026-11-30/README.md).
+The [2026-11-24 snapshot](./docs/acceptance/dsmt4-2026-11-24/README.md) (238/265) is kept unchanged as the
+record of that release.
 
-**DSMT4 status (2026-11-24):** of the 265 MathType occurrences in the five original
-exams, 238 are accepted and 27 are `needs_review` (18 retained OLE objects and 9
-recorded presentation limitations). None are failed or unsupported. See the
-[final status](./docs/dsmt4_migration_acceptance.md#final-status-2026-11-24).
+**DSMT4 status (2026-11-30):** of the 265 MathType occurrences in the five original
+exams, 250 are accepted and 15 are `needs_review` (6 retained OLE objects and 9
+recorded presentation limitations). None are failed or unsupported. Twelve
+occurrences were accepted after individual Word and Writer UI checks; see the
+[acceptance update](./docs/dsmt4_migration_acceptance.md#acceptance-update-2026-11-30)
+and the [2026-11-24 final status](./docs/dsmt4_migration_acceptance.md#final-status-2026-11-24).
 Elsewhere in the 32-exam corpus, converted equations remain `needs_review`. The
 dated notes below are historical, and the "pending" or "open" items in them were
 closed by that review.
