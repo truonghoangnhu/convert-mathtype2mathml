@@ -141,6 +141,116 @@ class LibreOfficeMathmlPreparationTest(unittest.TestCase):
         self.assertEqual(ET.tostring(ET.fromstring(xml)[0]), ET.tostring(ET.fromstring(out)[0][0]))
         self.assertEqual('LibreOffice 26.8.0.3', report['changes'][0]['annotation_priority_measured_on'])
 
+    # Real Li_Nghe_An_L5 sidecar: MathType's slanted fraction 1/V (numerator raised, denominator
+    # lowered). The measured importer drops bevelled and draws a stacked fraction; with the
+    # StarMath annotation it draws and keeps the slanted form (wideslash).
+    BEVELLED = (f'<math xmlns="{NS}"><mfrac xmlns:tr="http://transpect.io" bevelled="true">'
+                '<mtext>1</mtext><mtext>V</mtext></mfrac></math>')
+
+    def test_whole_bevelled_fraction_of_two_text_tokens_keeps_its_slant_via_bounded_annotation(self):
+        out, report = self.prepare(self.BEVELLED)
+        self.assertEqual(['S'], [c['rule'] for c in report['changes']])
+        self.assertEqual('needs_review', report['status'])
+        root = ET.fromstring(out)
+        self.assertEqual(f'{{{NS}}}semantics', root[0].tag)
+        fraction = root[0][0]
+        self.assertEqual((f'{{{NS}}}mfrac', {'bevelled': 'true'}), (fraction.tag, fraction.attrib))
+        self.assertEqual(['1', 'V'], [t.text for t in fraction])
+        self.assertEqual({'encoding': 'StarMath 5.0'}, root[0][1].attrib)
+        self.assertEqual('{ "1" wideslash "V" }', root[0][1].text)
+        self.assertEqual('LibreOffice 26.8.0.3', report['changes'][0]['annotation_priority_measured_on'])
+        again, second = self.prepare(out)
+        self.assertEqual(out, again)
+        self.assertEqual([], second['changes'])
+
+    def test_bevelled_annotation_rejects_every_other_fraction_shape(self):
+        raw = self.BEVELLED
+        for xml in [raw.replace(' bevelled="true"', ''), raw.replace('bevelled="true"', 'bevelled="false"'),
+                    raw.replace('bevelled="true"', 'bevelled="true" linethickness="0"'),
+                    raw.replace('<mtext>1</mtext>', '<mn>1</mn>'), raw.replace('<mtext>V</mtext>', '<mi>V</mi>'),
+                    raw.replace('<mtext>1</mtext>', '<mrow><mtext>1</mtext></mrow>'),
+                    raw.replace('<mtext>1</mtext>', '<mtext>1</mtext><mtext>2</mtext>'),
+                    raw.replace('<mtext>V</mtext>', '<mtext mathvariant="bold">V</mtext>'),
+                    raw.replace('<mtext>V</mtext>', '<mtext>V"</mtext>'), raw.replace('<mtext>V</mtext>', '<mtext>Δ</mtext>'),
+                    raw.replace('<mtext>V</mtext>', '<mtext>V 2</mtext>'), raw.replace('<mtext>V</mtext>', '<mtext></mtext>'),
+                    raw.replace('<math ', '<math display="block" ', 1),
+                    raw.replace('<mfrac', '<mi>p</mi><mo>=</mo><mfrac'),
+                    raw.replace('</mfrac>', '</mfrac><mtext>.</mtext>'),
+                    raw.replace('<mfrac', '<msqrt><mfrac').replace('</mfrac>', '</mfrac></msqrt>'),
+                    raw.replace('<mtext>1</mtext>', '\u00a0<mtext>1</mtext>')]:
+            with self.subTest(xml=xml):
+                out, r = self.prepare(xml)
+                self.assertNotIn('S', [c['rule'] for c in r['changes']])
+                self.assertIsNone(ET.fromstring(out).find(f'.//{{{NS}}}annotation'))
+
+    # Real Li_Nghe_An_L5 sidecar: text 0, a thin space that is the base of a raised text o, C,
+    # a thin space, ?. The measured importer drops the space and saves the o as a superscript of
+    # the digit. The annotation keeps the space as the base (a StarMath blank) and 0 outside it.
+    THIN_SPACE_BASE = (f'<math xmlns="{NS}"><mtext xmlns:tr="http://transpect.io">0</mtext>'
+                       '<msup xmlns:tr="http://transpect.io"><mspace width="0.08em"/><mtext>o</mtext></msup>'
+                       '<mtext xmlns:tr="http://transpect.io">C</mtext><mspace xmlns:tr="http://transpect.io" width="0.08em"/>'
+                       '<mtext xmlns:tr="http://transpect.io">?</mtext></math>')
+
+    def test_text_superscript_on_declared_thin_space_keeps_the_space_as_base_via_bounded_annotation(self):
+        out, report = self.prepare(self.THIN_SPACE_BASE)
+        self.assertEqual(['W', 'P'], [c['rule'] for c in report['changes']])
+        root = ET.fromstring(out)
+        self.assertEqual(f'{{{NS}}}semantics', root[0].tag)
+        row = root[0][0]
+        self.assertEqual(['mtext', 'msup', 'mtext', 'mspace', 'mtext'], [e.tag.split('}')[1] for e in row])
+        self.assertEqual(['mspace', 'mtext'], [e.tag.split('}')[1] for e in row[1]])
+        self.assertEqual({'width': '0.08em'}, row[1][0].attrib)
+        self.assertEqual('0oC?', ''.join(row.itertext()))
+        self.assertEqual('{ "0" ` ^ "o" "C" "?" }', root[0][1].text)
+        again, second = self.prepare(out)
+        self.assertEqual(out, again)
+        self.assertEqual([], second['changes'])
+
+    def test_space_base_annotation_rejects_shapes_without_the_verified_evidence(self):
+        raw = self.THIN_SPACE_BASE
+        thin = '<mspace width="0.08em"/>'
+        for xml in [raw.replace(f'<mtext xmlns:tr="http://transpect.io">0</mtext>', ''),
+                    raw.replace('msup', 'msub'),
+                    raw.replace(thin + '<mtext>o</mtext>', '<mspace width="0.16em"/><mtext>o</mtext>'),
+                    raw.replace(thin + '<mtext>o</mtext>', '<mspace width="0em"/><mtext>o</mtext>'),
+                    raw.replace(thin + '<mtext>o</mtext>', '<mspace/><mtext>o</mtext>'),
+                    raw.replace(thin + '<mtext>o</mtext>', '<mrow/><mtext>o</mtext>'),
+                    raw.replace(thin + '<mtext>o</mtext>', '<mrow>' + thin + '</mrow><mtext>o</mtext>'),
+                    raw.replace('<mtext>o</mtext>', '<mi>o</mi>'), raw.replace('<mtext>o</mtext>', '<mn>2</mn>'),
+                    raw.replace('<mtext>o</mtext>', '<msup>' + thin + '<mtext>o</mtext></msup>'),
+                    raw.replace('<mtext xmlns:tr="http://transpect.io">0</mtext>', '<mn>0</mn>'),
+                    raw.replace('<mtext xmlns:tr="http://transpect.io">0</mtext>', '<mi>x</mi><mo>+</mo>'),
+                    raw.replace('<mtext xmlns:tr="http://transpect.io">C</mtext>', '<mi>C</mi>'),
+                    raw.replace('<mtext xmlns:tr="http://transpect.io">C</mtext>', '<mtext>C"</mtext>'),
+                    raw.replace('<mtext xmlns:tr="http://transpect.io">C</mtext>', '<mtext>°C</mtext>'),
+                    raw.replace('<mtext xmlns:tr="http://transpect.io">C</mtext>',
+                                '<msup xmlns:tr="http://transpect.io">' + thin + '<mtext>o</mtext></msup>'),
+                    raw.replace('<mspace xmlns:tr="http://transpect.io" width="0.08em"/>', '<mspace width="1em"/>'),
+                    raw.replace('<math ', '<math display="block" ', 1),
+                    raw.replace('<msup ', '<msup mathvariant="bold" ')]:
+            with self.subTest(xml=xml):
+                out, r = self.prepare(xml)
+                self.assertNotIn('P', [c['rule'] for c in r['changes']])
+                self.assertIsNone(ET.fromstring(out).find(f'.//{{{NS}}}annotation'))
+
+    # tn027/tn030 (accepted on 2026-11-30 with the scripts on an empty group) and the plain
+    # superscript forms keep the output they had before rules S and P existed.
+    def test_new_annotation_rules_leave_accepted_prescript_and_fraction_shapes_unchanged(self):
+        expected = {
+            f'<math xmlns="{NS}"><msubsup><mrow/><mn>94</mn><mn>238</mn></msubsup><mtext>Pu</mtext></math>':
+                f'<math xmlns="{NS}"><mrow><msubsup><mrow /><mn>94</mn><mn>238</mn></msubsup><mtext>Pu</mtext></mrow></math>',
+            f'<math xmlns="{NS}"><mn>94</mn><msup><mrow/><mn>238</mn></msup><mtext>Pu</mtext></math>': None,
+            f'<math xmlns="{NS}"><mfrac><mn>1</mn><mi>V</mi></mfrac></math>':
+                f'<math xmlns="{NS}"><mfrac><mn>1</mn><mi>V</mi></mfrac></math>',
+        }
+        for xml, wanted in expected.items():
+            with self.subTest(xml=xml):
+                out, r = self.prepare(xml)
+                self.assertFalse({'S', 'P'} & {c['rule'] for c in r['changes']})
+                self.assertIsNone(ET.fromstring(out).find(f'.//{{{NS}}}annotation'))
+                if wanted is not None:
+                    self.assertEqual(wanted, out)
+
     def prepare(self, xml, expected=0, destination_text=None, same_path=False):
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / 'source.mathml'

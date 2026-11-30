@@ -164,4 +164,52 @@ class OperatorBoundaryReviewTest {
     var o=convert(math("<msup><mi>M</mi><mrow><mi mathvariant='bold'>n</mi><mo>+</mo></mrow></msup>"));
     assertEquals(List.of("n","+"),firstSuperscriptRuns(o));
   }
+  // Real Toan_TQB_HN_Lx sidecars: the whole formula is the name of a solid, S.ABCD or S.ABC
+  // (MathType draws it without a gap). Word spaces a math period like punctuation ("S. ABCD");
+  // as a normal-text run the same character sits tight. Text and run order do not change.
+  static List<String> normalTextRuns(Element o){return runs(o).stream().filter(r->r.getElementsByTagNameNS(M,"nor").getLength()>0).map(OperatorBoundaryReviewTest::text).toList();}
+  @Test void solidNamePeriodIsANormalTextRun()throws Exception {
+    for(String name:List.of("S.ABCD","S.ABC","A.BCD","ABFPE.DCGQH")){
+      var b=new StringBuilder();
+      for(char c:name.toCharArray())b.append(c=='.'?"<mo xmlns:tr='http://transpect.io'>.</mo>":"<mi xmlns:tr='http://transpect.io'>"+c+"</mi>");
+      var o=convert(math(b.toString()));
+      String[] parts=name.split("\\.");
+      assertEquals(List.of(parts[0],".",parts[1]),runs(o).stream().map(OperatorBoundaryReviewTest::text).toList(),name);
+      assertEquals(List.of("."),normalTextRuns(o),name);
+      assertEquals(0,o.getElementsByTagNameNS(M,"lit").getLength(),name);
+    }
+  }
+  // Everything that is not exactly such a name keeps its math period: products, decimals and
+  // powers of ten, a closing period, short or lower-case names, primed prisms, styled letters,
+  // two periods, another operator in the same place, and a name inside a larger expression.
+  @Test void periodOutsideAWholeSolidNameStaysAMathRun()throws Exception {
+    for(String body:List.of(
+        "<mn>3,5</mn><mo>.</mo><mn>10</mn>",
+        "<mn>7,60</mn><mo>.</mo><msup><mn>10</mn><mn>24</mn></msup>",
+        "<mi>A</mi><mi>B</mi><mi>C</mi><mi>D</mi><mo>.</mo>",
+        "<mo>.</mo><mi>A</mi><mi>B</mi><mi>C</mi>",
+        "<mi>U</mi><mo>.</mo><mi>I</mi>",
+        "<mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi>",
+        "<mi>U</mi><mo>.</mo><mi>I</mi><mo>.</mo><mi>t</mi>",
+        "<mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi><mo>.</mo><mi>C</mi><mi>D</mi>",
+        "<mi>s</mi><mo>.</mo><mi>a</mi><mi>b</mi><mi>c</mi>",
+        "<mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi><mi>c</mi>",
+        "<mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi><mi>CD</mi>",
+        "<mi>S</mi><mo>.</mo><mi mathvariant='normal'>A</mi><mi>B</mi><mi>C</mi>",
+        "<mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi><mn>3</mn>",
+        "<mi>S</mi><mo>,</mo><mi>A</mi><mi>B</mi><mi>C</mi>",
+        "<mi>S</mi><mo>·</mo><mi>A</mi><mi>B</mi><mi>C</mi>",
+        "<mi>A</mi><mi>B</mi><mi>C</mi><mo>.</mo><mi>A</mi><mo>'</mo><mi>B</mi><mo>'</mo><mi>C</mi><mo>'</mo>",
+        "<mi>A</mi><mi>B</mi><mi>C</mi><mo>.</mo><msup><mi>A</mi><mo>′</mo></msup><msup><mi>B</mi><mo>′</mo></msup><msup><mi>C</mi><mo>′</mo></msup>",
+        "<msub><mi>V</mi><mrow><mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi><mi>C</mi></mrow></msub>",
+        "<mi>V</mi><mo>=</mo><mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi><mi>C</mi>",
+        "<mfrac><mrow><mi>S</mi><mo>.</mo><mi>A</mi><mi>B</mi><mi>C</mi></mrow><mn>2</mn></mfrac>",
+        "<mi>S</mi><mi>A</mi><mi>B</mi><mi>C</mi><mi>D</mi>")){
+      var o=convert(math(body));
+      assertEquals(List.of(),normalTextRuns(o),body);
+    }
+    // A literal text period is normal text already and is not touched by the rule.
+    var o=convert(math("<mi>S</mi><mtext>.</mtext><mi>A</mi><mi>B</mi><mi>C</mi>"));
+    assertEquals(List.of("."),normalTextRuns(o));
+  }
 }

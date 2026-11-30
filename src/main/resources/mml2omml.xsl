@@ -827,12 +827,34 @@
           and not($ancestor/following-sibling::*)))"/>
   </xsl:function>
 
+  <!-- The period in the name of a solid (S.ABCD, S.ABC, ABFPE.DCGQH). Word spaces a math
+       period like punctuation and draws "S. ABCD"; MathType draws the name tight. As a
+       normal-text run the same character keeps its place without that gap (checked in Word;
+       one math run or a literal run still shows the gap). Matched only when the whole formula
+       is the name: plain single upper-case Latin mi tokens, one or more before the only
+       operator, which is this period, and three or more after it. Products (U.I, A.I.t),
+       numbers (3,5.10), a closing period, primed or styled letters and a name inside a
+       larger expression keep the math period. -->
+  <xsl:function name="m:IsSolidNamePeriod">
+    <xsl:param name="node"/>
+    <xsl:sequence select="exists($node/self::mml:mo) and not($node/*) and not($node/@*)
+      and normalize-space($node)='.'
+      and exists($node/parent::mml:math)
+      and not($node/parent::*/text()[normalize-space()])
+      and count($node/preceding-sibling::*) ge 1
+      and count($node/following-sibling::*) ge 3
+      and (every $letter in ($node/preceding-sibling::*, $node/following-sibling::*)
+        satisfies (exists($letter/self::mml:mi) and not($letter/*) and not($letter/@*)
+          and matches(normalize-space($letter),'^[A-Z]$')))"/>
+  </xsl:function>
+
   <!-- %%Template: FNor
 				 Given the context of ndCur, determine if ndCur should be omml's normal style.
 	-->
   <xsl:template name="FNor">
       <xsl:param name="ndCur" select="."/>
       <xsl:choose>
+      <xsl:when test="m:IsSolidNamePeriod($ndCur)">1</xsl:when>
       <!-- An mtext made only of the verified symbols ℝ, ℤ, ℕ, ℓ
              stays a math run (it is upright via m:sty=p). Word saves such a symbol inside an m:nor run
              as the plain letter (ℝ becomes R) but keeps it, as m:scr, in a math run. -->
@@ -3784,7 +3806,16 @@
        spaces such as TeX "\ " or "10,0 A" were dropped and neighbours fused).
        Widths below 0.12em are MathType's automatic thin spacing; Word's own math
        layout already supplies it. Wider spaces become Unicode space characters in a
-       normal-text run, which Word keeps (ordinary U+0020 is not kept in math). -->
+       normal-text run, which Word keeps (ordinary U+0020 is not kept in math).
+       One thin space is kept: the space that is itself the base of a superscript
+       (MathType: a thin-space character directly before a superscript template, as in
+       text "0", thin space, raised "o", "C"). The script needs that base, so it becomes
+       one hair space. Only the verified source form qualifies: an empty mspace whose one
+       attribute is width="0.08em", as the first child of msup. Another width or unit below
+       the threshold (0.01em, 0.1pt, 0.080em) or a further attribute (height, depth, ...)
+       is a different source and writes nothing, so the script base stays empty and the
+       object is kept. MathmlContent then accepts the hair-space base only in the verified
+       text shape; every other space base still fails the script-base check. -->
   <xsl:template mode="mml" match="mml:mspace">
     <xsl:variable name="w" select="normalize-space(@width)"/>
     <xsl:variable name="unit" select="replace($w, '^-?[0-9.]+', '')"/>
@@ -3797,7 +3828,10 @@
                   xmlns:xs="http://www.w3.org/2001/XMLSchema"/>
     <xsl:variable name="spaces" as="xs:string"
                   xmlns:xs="http://www.w3.org/2001/XMLSchema"
-                  select="if (string($em) = 'NaN' or $em &lt; 0.12) then ''
+                  select="if (string($em) = 'NaN') then ''
+                          else if ($em &lt; 0.12) then
+                            (if ($w = '0.08em' and count(@*) = 1 and not(node())
+                                 and parent::mml:msup and not(preceding-sibling::*)) then '&#x200A;' else '')
                           else if ($em &lt; 0.25) then '&#x2006;'
                           else if ($em &lt; 0.6) then '&#x2004;'
                           else if ($em &lt; 1.5) then '&#x2003;'
