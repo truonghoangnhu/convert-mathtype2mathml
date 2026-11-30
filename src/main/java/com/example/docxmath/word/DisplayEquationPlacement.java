@@ -176,11 +176,11 @@ final class DisplayEquationPlacement {
         return wordValue(first(sources, name));
     }
 
-    private static boolean isOn(Element toggle) {
+    static boolean isOn(Element toggle) {
         return !toggle.hasAttributeNS(WORD_NS, "val") || isOnValue(toggle.getAttributeNS(WORD_NS, "val"));
     }
 
-    private static boolean isOnValue(String value) {
+    static boolean isOnValue(String value) {
         return !("0".equals(value) || "false".equals(value) || "off".equals(value));
     }
 

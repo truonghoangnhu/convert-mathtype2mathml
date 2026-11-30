@@ -198,17 +198,103 @@ final class DocxMathPatchWorkflowTest {
 
     @Test
     void retainsSourceWhenRealDegreeOrNuclidePatternProducesAnEmptyScriptBase() throws Exception {
+        // The second to last shapes are real corpus neighbours of the converted nuclide below: a
+        // token with fused punctuation, split letter tokens, and a reaction with more terms.
         for (String mathml : List.of(
                 "<math><mtext>0</mtext><msup><mspace width=\"0.08em\"/><mtext>o</mtext></msup><mtext>C?</mtext></math>",
-                "<math><msubsup><mrow/><mn>94</mn><mn>238</mn></msubsup><mtext>Pu</mtext></math>")) {
+                "<math><msubsup><mrow/><mn>86</mn><mn>222</mn></msubsup><mtext>Ra,</mtext></math>",
+                "<math><msubsup><mrow/><mn>27</mn><mn>60</mn></msubsup><mi>C</mi><mi>o</mi></math>",
+                "<math><msup><mrow/><mn>131</mn></msup><mn>53</mn><mi>I</mi></math>",
+                "<math><msubsup><mrow/><mn>1</mn><mn>2</mn></msubsup><mtext>H</mtext>"
+                        + "<msubsup><mo>+</mo><mn>1</mn><mn>3</mn></msubsup><mtext>H</mtext></math>")) {
             var object = mathObjectRef(1, mathml);
             String source = oleObjectDocumentXml(object);
             var result = runPatch(source, List.of(object), List.of(object));
-            assertEquals(0, result.summary.patchedBlocks() + result.summary.patchedInline());
-            assertEquals(1, result.summary.unresolved());
-            assertEquals(1, result.summary.skipBreakdownCount(PatchSkipReason.OMML_CONVERSION_FAILED));
-            assertEquals(signature(equationParagraph(source)), signature(equationParagraph(result.xml)));
+            assertEquals(0, result.summary.patchedBlocks() + result.summary.patchedInline(), mathml);
+            assertEquals(1, result.summary.unresolved(), mathml);
+            assertEquals(1, result.summary.skipBreakdownCount(PatchSkipReason.OMML_CONVERSION_FAILED), mathml);
+            assertEquals(java.util.Map.of("missing_script_base", 1), result.summary.conversionDiagnostics(), mathml);
+            assertEquals(signature(equationParagraph(source)), signature(equationParagraph(result.xml)), mathml);
         }
+    }
+
+    // Real TN-THPT-2026 sidecar shape (MTEF: a sub/superscript template opening the equation,
+    // then the text-mode token; TeX input "_{94}^{238}\mathrm{Pu}"). The token is the only
+    // content the scripts can belong to, so it becomes the base of one editable prescript.
+    @Test
+    void convertsLeadingScriptPairBeforeTheOnlyTextTokenIntoOnePrescript() throws Exception {
+        String mathml = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><msubsup xmlns:tr=\"http://transpect.io\">"
+                + "<mrow/><mn>94</mn><mn>238</mn></msubsup><mtext xmlns:tr=\"http://transpect.io\">Pu</mtext></math>";
+        var object = mathObjectRef(1, mathml);
+        for (String source : List.of(
+                oleObjectDocumentXml(object),
+                inlineObjectDocumentXml("", List.of(textRunXml("hạt nhân "), objectRunXml(object), textRunXml(" tỏa ra"))))) {
+            var result = runPatch(source, List.of(object), List.of(object));
+            assertEquals(1, result.summary.patchedBlocks() + result.summary.patchedInline());
+            assertEquals(0, result.summary.unresolved());
+            assertEquals(java.util.Map.of(), result.summary.conversionDiagnostics());
+            var doc = parseNamespaceAware(result.xml);
+            assertEquals(0, doc.getElementsByTagNameNS(WORD_NS, "object").getLength());
+            assertEquals(1, doc.getElementsByTagNameNS(OMML_NS, "oMath").getLength());
+            assertPrescript(doc.getElementsByTagNameNS(OMML_NS, "oMath").item(0), "94", "238", "Pu");
+        }
+    }
+
+    // The sibling notation in the same source paragraph is a plain superscript on a number
+    // (MTEF: 9 4, superscript template 238, then Pu; preview shows 94²³⁸ Pu). It already has its
+    // base and must stay exactly that: it is not rewritten into a nuclide.
+    @Test
+    void patchesWholeParagraphWhenEveryNuclideFormHasADecodedBase() throws Exception {
+        var plainSuperscript = mathObjectRef(1, "<math><msup><mn>94</mn><mn>238</mn></msup><mtext>Pu</mtext></math>");
+        var power = mathObjectRef(2, "<math><mn>7,60</mn><mo>.</mo><msup><mn>10</mn><mn>24</mn></msup></math>");
+        var leadingScripts = mathObjectRef(3, "<math><msubsup><mrow/><mn>94</mn><mn>238</mn></msubsup><mtext>Pu</mtext></math>");
+        var objects = List.of(plainSuperscript, power, leadingScripts);
+        String source = inlineObjectDocumentXml("", List.of(
+                textRunXml("plutonium "), objectRunXml(plainSuperscript), textRunXml(" chứa "), objectRunXml(power),
+                textRunXml(" hạt nhân "), objectRunXml(leadingScripts), textRunXml(" tỏa ra.")));
+        var result = runPatch(source, objects, objects);
+
+        assertEquals(3, result.summary.patchedInline());
+        assertEquals(0, result.summary.unresolved());
+        assertEquals(0, result.summary.skippedMultiObjectParagraphs());
+        assertEquals(List.of("r{}[t'plutonium ']", "math'94238Pu'", "r{}[t' chứa ']", "math'7,60.1024'",
+                        "r{}[t' hạt nhân ']", "math'94238Pu'", "r{}[t' tỏa ra.']"),
+                paragraphSequence(equationParagraph(result.xml)));
+        var equations = parseNamespaceAware(result.xml).getElementsByTagNameNS(OMML_NS, "oMath");
+        var first = (org.w3c.dom.Element) equations.item(0);
+        assertEquals(0, first.getElementsByTagNameNS(OMML_NS, "sPre").getLength());
+        var superscript = (org.w3c.dom.Element) first.getElementsByTagNameNS(OMML_NS, "sSup").item(0);
+        assertEquals(List.of("e'94'", "sup'238'"), scriptParts(superscript));
+        assertEquals(0, ((org.w3c.dom.Element) equations.item(1)).getElementsByTagNameNS(OMML_NS, "sPre").getLength());
+        assertPrescript(equations.item(2), "94", "238", "Pu");
+    }
+
+    // m:sPre in schema order sub, sup, e with a nonempty base that appears once in the equation.
+    private static void assertPrescript(org.w3c.dom.Node equation, String sub, String sup, String base) {
+        var math = (org.w3c.dom.Element) equation;
+        assertEquals(1, math.getElementsByTagNameNS(OMML_NS, "sPre").getLength());
+        for (String script : List.of("sSup", "sSub", "sSubSup")) {
+            assertEquals(0, math.getElementsByTagNameNS(OMML_NS, script).getLength(), script);
+        }
+        var prescript = (org.w3c.dom.Element) math.getElementsByTagNameNS(OMML_NS, "sPre").item(0);
+        assertEquals(List.of("sub'" + sub + "'", "sup'" + sup + "'", "e'" + base + "'"), scriptParts(prescript));
+        var texts = math.getElementsByTagNameNS(OMML_NS, "t");
+        var all = new StringBuilder();
+        for (int i = 0; i < texts.getLength(); i++) all.append(textOf(texts.item(i)));
+        assertEquals(sub + sup + base, all.toString(), "each part appears once and nothing else is added");
+    }
+
+    // Argument children of a script element in document order, without its property element.
+    private static List<String> scriptParts(org.w3c.dom.Element script) {
+        var parts = new java.util.ArrayList<String>();
+        for (var c = script.getFirstChild(); c != null; c = c.getNextSibling()) {
+            if (!(c instanceof org.w3c.dom.Element e) || e.getLocalName().endsWith("Pr")) continue;
+            var text = new StringBuilder();
+            var ts = e.getElementsByTagNameNS(OMML_NS, "t");
+            for (int i = 0; i < ts.getLength(); i++) text.append(textOf(ts.item(i)));
+            parts.add(e.getLocalName() + "'" + text + "'");
+        }
+        return parts;
     }
 
     @Test
@@ -1249,22 +1335,459 @@ final class DocxMathPatchWorkflowTest {
         assertTrue(result.xml.contains("<w:object"));
     }
 
+    private static final String NATIVE_MATH = "<m:oMath><m:r><m:t>H</m:t></m:r></m:oMath>";
+
+    // A floating picture in its own run, as Word writes it at the start of a paragraph.
+    private static String anchoredDrawingRunXml() {
+        return """
+                <w:r>
+                  <w:rPr><w:noProof/></w:rPr>
+                  <w:lastRenderedPageBreak/>
+                  <w:drawing>
+                    <wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                               distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251664384"
+                               behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">
+                      <wp:simplePos x="0" y="0"/>
+                      <wp:positionH relativeFrom="column"><wp:posOffset>3396047</wp:posOffset></wp:positionH>
+                      <wp:positionV relativeFrom="paragraph"><wp:posOffset>604666</wp:posOffset></wp:positionV>
+                      <wp:extent cx="2851150" cy="1858010"/>
+                      <wp:wrapSquare wrapText="bothSides"/>
+                      <wp:docPr id="10009" name="Picture 1"/>
+                      <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+                        <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"/>
+                      </a:graphic>
+                    </wp:anchor>
+                  </w:drawing>
+                </w:r>
+                """;
+    }
+
+    // Real Lý Nghệ An paragraph shape: an anchored picture run, prose, two nuclide objects each
+    // alone in its run, more prose, one native equation between prose runs, then a tab and a break.
+    private static List<String> isolatedNativeMathParagraph(MathObjectRef first, MathObjectRef second) {
+        return List.of(anchoredDrawingRunXml(), textRunXml("Câu 4. khi hạt nhân "), objectRunXml(first),
+                textRunXml(" phân rã thành hạt nhân "), objectRunXml(second), textRunXml(" rồi đo độ phóng xạ "),
+                NATIVE_MATH, textRunXml(" (phân rã/giây) theo thời gian."), "<w:r><w:tab/></w:r>", "<w:r><w:br/></w:r>",
+                textRunXml("a) Tia gamma."));
+    }
+
+    private static MathObjectRef nuclide(int index, String symbol, String sub, String sup) {
+        return mathObjectRef(index, "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mmultiscripts><mtext>" + symbol
+                + "</mtext><mprescripts/><mn>" + sub + "</mn><mn>" + sup + "</mn></mmultiscripts></math>");
+    }
+
+    private static org.w3c.dom.Element onlyDescendant(org.w3c.dom.Element parent, String namespace, String name) {
+        var found = parent.getElementsByTagNameNS(namespace, name);
+        assertEquals(1, found.getLength(), name);
+        return (org.w3c.dom.Element) found.item(0);
+    }
+
+    // The source equation is a direct paragraph child with prose on both sides, and each object is
+    // alone in its own run. Only the two object runs change; everything else is the same XML.
     @Test
-    void skipsMultiObjectParagraphWithNativeOmml() throws Exception {
+    void patchesObjectsInParagraphWhoseNativeOmmlStandsApartFromThem() throws Exception {
+        var cobalt = nuclide(1, "Co", "27", "60");
+        var nickel = nuclide(2, "Ni", "28", "60");
+        var objects = List.of(cobalt, nickel);
+        String source = inlineObjectDocumentXml("", isolatedNativeMathParagraph(cobalt, nickel));
+        var result = runPatch(source, objects, objects);
+
+        assertEquals(2, result.summary.patchedInline());
+        assertEquals(1, result.summary.multiObjectPatchedParagraphs());
+        assertEquals(0, result.summary.skippedMultiObjectParagraphs());
+        assertEquals(1, result.summary.nativeOmmlUntouched());
+        assertEquals(0, result.summary.skipBreakdownCount(PatchSkipReason.NATIVE_OMML_PRESENT));
+        var before = equationParagraph(source);
+        var after = equationParagraph(result.xml);
+        assertEquals(List.of("r{noProof}[lastRenderedPageBreak,drawing]", "r{}[t'Câu 4. khi hạt nhân ']", "math'2760Co'",
+                        "r{}[t' phân rã thành hạt nhân ']", "math'2860Ni'", "r{}[t' rồi đo độ phóng xạ ']", "math'H'",
+                        "r{}[t' (phân rã/giây) theo thời gian.']", "r{}[tab]", "r{}[br]", "r{}[t'a) Tia gamma.']"),
+                paragraphSequence(after));
+        assertEquals(0, after.getElementsByTagNameNS(WORD_NS, "object").getLength());
+        // The floating picture and the source equation are unchanged, attributes and all.
+        assertEquals(signature(onlyDescendant(before, WORD_NS, "drawing").getParentNode()),
+                signature(onlyDescendant(after, WORD_NS, "drawing").getParentNode()));
+        var equations = after.getElementsByTagNameNS(OMML_NS, "oMath");
+        assertEquals(3, equations.getLength());
+        assertEquals(signature(onlyDescendant(before, OMML_NS, "oMath")), signature(equations.item(2)));
+        // Only the converted objects get the inline no-break group.
+        assertEquals(2, after.getElementsByTagNameNS(OMML_NS, "box").getLength());
+        assertPrescript(equations.item(0), "27", "60", "Co");
+        assertPrescript(equations.item(1), "28", "60", "Ni");
+    }
+
+    // Each of these leaves a question the structure does not answer, so the whole paragraph keeps
+    // its objects and the saved package is the input, byte for byte.
+    @Test
+    void skipsMultiObjectParagraphWhenNativeOmmlIsNotClearlyApartFromTheObjects() throws Exception {
         MathObjectRef first = mathObjectRef(1, wmfMathml("a", "+", "1"));
         MathObjectRef second = mathObjectRef(2, wmfMathml("b", "-", "2"));
-        PatchRunResult result = runPatch(
-                nativeOmmlAndMultiObjectDocumentXml(List.of(first, second)),
-                List.of(first, second),
-                List.of(first, second)
-        );
+        var objects = List.of(first, second);
+        String tail = textRunXml(" + ") + objectRunXml(second) + textRunXml(" xong.");
+        var paragraphs = new java.util.LinkedHashMap<String, List<String>>();
+        paragraphs.put("native equation directly before an object",
+                List.of(textRunXml("mix "), NATIVE_MATH, objectRunXml(first), tail));
+        paragraphs.put("native equation directly after an object",
+                List.of(textRunXml("mix "), objectRunXml(first), NATIVE_MATH, tail));
+        paragraphs.put("only markers and an empty run between them",
+                List.of(textRunXml("mix "), objectRunXml(first), "<w:bookmarkStart w:id=\"1\" w:name=\"b\"/>",
+                        "<w:bookmarkEnd w:id=\"1\"/><w:proofErr w:type=\"spellStart\"/><w:r><w:rPr><w:b/></w:rPr></w:r>",
+                        NATIVE_MATH, tail));
+        paragraphs.put("only whitespace the file does not preserve between them",
+                List.of(textRunXml("mix "), objectRunXml(first), "<w:r><w:t> </w:t></w:r>", NATIVE_MATH, tail));
+        paragraphs.put("object shares its run with text",
+                List.of(NATIVE_MATH, textRunXml(" mix "), mixedObjectRunXml(first), tail));
+        paragraphs.put("object shares its run with a drawing",
+                List.of(NATIVE_MATH, textRunXml(" mix "), unsafeMixedRunXml(first), tail));
+        paragraphs.put("object inside a hyperlink",
+                List.of(NATIVE_MATH, textRunXml(" mix "), "<w:hyperlink w:anchor=\"eq\">" + objectRunXml(first) + "</w:hyperlink>", tail));
+        paragraphs.put("native equation inside a hyperlink",
+                List.of("<w:hyperlink w:anchor=\"eq\">" + NATIVE_MATH + "</w:hyperlink>", textRunXml(" mix "), objectRunXml(first), tail));
+        paragraphs.put("native display equation",
+                List.of("<m:oMathPara>" + NATIVE_MATH + "</m:oMathPara>", textRunXml(" mix "), objectRunXml(first), tail));
+        paragraphs.put("paragraph child outside the plan",
+                List.of(NATIVE_MATH, textRunXml(" mix "), objectRunXml(first),
+                        "<w:ins w:id=\"7\" w:author=\"a\">" + textRunXml(" thêm ") + "</w:ins>", tail));
+        for (var entry : paragraphs.entrySet()) {
+            Path tempDir = Files.createTempDirectory("docx-patch-native-ambiguous");
+            Path input = tempDir.resolve("input.docx");
+            Path output = tempDir.resolve("output.docx");
+            writeMinimalDocx(input, inlineObjectDocumentXml("", entry.getValue()), objects);
+            DocxMathPatchMain.PatchSummary summary = new DocxMathPatchMain(
+                    ManifestMathSidecarRepository.load(writeManifest(tempDir, objects))).patch(input, output);
+            String label = entry.getKey();
+            assertEquals(1, summary.nativeOmmlUntouched(), label);
+            assertEquals(0, summary.patchedBlocks() + summary.patchedInline(), label);
+            assertEquals(0, summary.unresolved(), label);
+            assertEquals(1, summary.skippedMultiObjectParagraphs(), label);
+            assertEquals(1, summary.multiObjectSkippedUnsafeParagraphs(), label);
+            assertEquals(1, summary.skipBreakdownCount(PatchSkipReason.NATIVE_OMML_PRESENT), label);
+            assertArrayEquals(Files.readAllBytes(input), Files.readAllBytes(output), label);
+        }
+    }
 
-        assertEquals(1, result.summary.nativeOmmlUntouched());
-        assertEquals(0, result.summary.patchedInline());
-        assertEquals(1, result.summary.skippedMultiObjectParagraphs());
-        assertEquals(1, result.summary.multiObjectSkippedUnsafeParagraphs());
-        assertTrue(result.xml.contains("oMath"));
-        assertTrue(result.xml.contains("<w:object"));
+    private static DocxMathPatchMain.PatchSummary patchNativeMathDocument(
+            String documentXml, String stylesXml, List<MathObjectRef> objects, Path input, Path output) throws Exception {
+        writeMinimalDocx(input, documentXml, objects, stylesXml, null);
+        return new DocxMathPatchMain(ManifestMathSidecarRepository.load(writeManifest(input.getParent(), objects)))
+                .patch(input, output);
+    }
+
+    private static void assertKeptForNativeOmml(String label, List<String> paragraph, List<MathObjectRef> objects)
+            throws Exception {
+        assertKeptForNativeOmml(label, inlineObjectDocumentXml("", paragraph), null, objects);
+    }
+
+    // Both objects have a sidecar that converts, so only the native-OMML check can keep them.
+    private static void assertKeptForNativeOmml(String label, String documentXml, String stylesXml,
+                                                List<MathObjectRef> objects) throws Exception {
+        Path tempDir = Files.createTempDirectory("docx-patch-native-not-separated");
+        Path input = tempDir.resolve("input.docx");
+        Path output = tempDir.resolve("output.docx");
+        var summary = patchNativeMathDocument(documentXml, stylesXml, objects, input, output);
+        assertEquals(2, summary.objectInventory().discovered(), label);
+        assertEquals(2, summary.objectInventory().scanned(), label);
+        assertEquals(0, summary.patchedBlocks(), label);
+        assertEquals(0, summary.patchedInline(), label);
+        assertEquals(1, summary.nativeOmmlUntouched(), label);
+        assertEquals(0, summary.unresolved(), label);
+        assertEquals(1, summary.skippedMultiObjectParagraphs(), label);
+        assertEquals(1, summary.multiObjectSkippedUnsafeParagraphs(), label);
+        assertEquals(1, summary.skipBreakdownCount(PatchSkipReason.NATIVE_OMML_PRESENT), label);
+        assertArrayEquals(Files.readAllBytes(input), Files.readAllBytes(output), label);
+    }
+
+    private static void assertPatchedBesideNativeOmml(String label, List<String> paragraph, List<MathObjectRef> objects)
+            throws Exception {
+        assertPatchedBesideNativeOmml(label, inlineObjectDocumentXml("", paragraph), null, objects);
+    }
+
+    private static void assertPatchedBesideNativeOmml(String label, String documentXml, String stylesXml,
+                                                      List<MathObjectRef> objects) throws Exception {
+        Path tempDir = Files.createTempDirectory("docx-patch-native-separated");
+        var summary = patchNativeMathDocument(documentXml, stylesXml, objects, tempDir.resolve("input.docx"),
+                tempDir.resolve("output.docx"));
+        assertEquals(2, summary.patchedInline(), label);
+        assertEquals(1, summary.nativeOmmlUntouched(), label);
+        assertEquals(0, summary.skipBreakdownCount(PatchSkipReason.NATIVE_OMML_PRESENT), label);
+        var after = equationParagraph(readDocumentXml(tempDir.resolve("output.docx")));
+        assertEquals(0, after.getElementsByTagNameNS(WORD_NS, "object").getLength(), label);
+        assertEquals(3, after.getElementsByTagNameNS(OMML_NS, "oMath").getLength(), label);
+    }
+
+    // A floating picture is placed by its anchor, not in the line: with nothing else between
+    // them, the source equation and the object are still neighbours in the text.
+    @Test
+    void keepsObjectsWhenOnlyAFloatingPictureLiesBetweenNativeOmmlAndAnObject() throws Exception {
+        MathObjectRef first = mathObjectRef(1, wmfMathml("a", "+", "1"));
+        MathObjectRef second = mathObjectRef(2, wmfMathml("b", "-", "2"));
+        var objects = List.of(first, second);
+        String tail = textRunXml(" + ") + objectRunXml(second) + textRunXml(" xong.");
+        String anchored = anchoredDrawingRunXml();
+        String anchoredOnly = anchored.replace("<w:lastRenderedPageBreak/>", "");
+        assertTrue(anchored.contains("<wp:anchor ") && !anchoredOnly.contains("lastRenderedPageBreak"));
+        assertKeptForNativeOmml("floating picture run with a layout marker",
+                List.of(textRunXml("Cho "), NATIVE_MATH, anchored, objectRunXml(first), tail), objects);
+        assertKeptForNativeOmml("floating picture run alone",
+                List.of(textRunXml("Cho "), NATIVE_MATH, anchoredOnly, objectRunXml(first), tail), objects);
+        assertKeptForNativeOmml("floating picture run after the object",
+                List.of(textRunXml("Cho "), objectRunXml(first), anchoredOnly, NATIVE_MATH, tail), objects);
+
+        // Text that shares the run with the floating picture is in the line and still separates.
+        assertPatchedBesideNativeOmml("floating picture and visible text in one run",
+                List.of(textRunXml("Cho "), NATIVE_MATH,
+                        anchoredOnly.replace("</w:drawing>", "</w:drawing><w:t xml:space=\"preserve\"> và </w:t>"),
+                        objectRunXml(first), tail), objects);
+        // A picture laid out in the line (wp:inline) takes its place between the two.
+        assertPatchedBesideNativeOmml("inline picture run",
+                List.of(textRunXml("Cho "), NATIVE_MATH,
+                        anchoredOnly.replace("<wp:anchor ", "<wp:inline ").replace("</wp:anchor>", "</wp:inline>"),
+                        objectRunXml(first), tail), objects);
+    }
+
+    // Hidden text stays in the file but is not shown: it does not put anything between the
+    // object and the source equation. Only w:vanish written on the run itself is read.
+    @Test
+    void keepsObjectsWhenOnlyHiddenTextLiesBetweenAnObjectAndNativeOmml() throws Exception {
+        MathObjectRef first = mathObjectRef(1, wmfMathml("a", "+", "1"));
+        MathObjectRef second = mathObjectRef(2, wmfMathml("b", "-", "2"));
+        var objects = List.of(first, second);
+        String tail = textRunXml(" + ") + objectRunXml(second) + textRunXml(" xong.");
+        for (String on : List.of("", " w:val=\"1\"", " w:val=\"true\"", " w:val=\"on\"")) {
+            String hidden = "<w:r><w:rPr><w:vanish" + on + "/></w:rPr><w:t xml:space=\"preserve\"> x </w:t></w:r>";
+            assertKeptForNativeOmml("hidden text after the object, vanish" + on,
+                    List.of(textRunXml("Cho "), objectRunXml(first), hidden, NATIVE_MATH, tail), objects);
+            assertKeptForNativeOmml("hidden text before the object, vanish" + on,
+                    List.of(textRunXml("Cho "), NATIVE_MATH, hidden, objectRunXml(first), tail), objects);
+            assertKeptForNativeOmml("hidden tab, vanish" + on,
+                    List.of(textRunXml("Cho "), objectRunXml(first), "<w:r><w:rPr><w:vanish" + on + "/></w:rPr><w:tab/></w:r>",
+                            NATIVE_MATH, tail), objects);
+        }
+
+        // The same run with the toggle switched off is shown, so it separates as any text does.
+        for (String off : List.of(" w:val=\"0\"", " w:val=\"false\"", " w:val=\"off\"")) {
+            String shown = "<w:r><w:rPr><w:vanish" + off + "/></w:rPr><w:t xml:space=\"preserve\"> x </w:t></w:r>";
+            assertPatchedBesideNativeOmml("vanish" + off,
+                    List.of(textRunXml("Cho "), objectRunXml(first), shown, NATIVE_MATH, tail), objects);
+        }
+        // An element of another namespace named vanish is not the Word toggle.
+        assertPatchedBesideNativeOmml("foreign vanish element",
+                List.of(textRunXml("Cho "), objectRunXml(first),
+                        "<w:r><w:rPr><x:vanish xmlns:x=\"urn:other\"/></w:rPr><w:t xml:space=\"preserve\"> x </w:t></w:r>",
+                        NATIVE_MATH, tail), objects);
+    }
+
+    private static String characterStyleXml(String id, String basedOn, String runProperties) {
+        return "<w:style w:type=\"character\" w:styleId=\"" + id + "\"><w:name w:val=\"" + id + "\"/>"
+                + (basedOn == null ? "" : "<w:basedOn w:val=\"" + basedOn + "\"/>") + "<w:rPr>" + runProperties + "</w:rPr></w:style>";
+    }
+
+    private static String styledTextRunXml(String runProperties, String text) {
+        return "<w:r><w:rPr>" + runProperties + "</w:rPr><w:t>" + text + "</w:t></w:r>";
+    }
+
+    // The run between the source equation and the first object has no w:vanish of its own: what
+    // hides it is a style. Text Word does not show cannot stand between the two, and a run whose
+    // styles cannot be followed to the end is not taken as shown either.
+    @Test
+    void keepsObjectsWhenOnlyStyleHiddenTextSeparatesNativeOmmlAndAnObject() throws Exception {
+        MathObjectRef first = mathObjectRef(1, wmfMathml("a", "+", "1"));
+        MathObjectRef second = mathObjectRef(2, wmfMathml("b", "-", "2"));
+        var objects = List.of(first, second);
+        String tail = textRunXml(" + ") + objectRunXml(second) + textRunXml(" xong.");
+        java.util.function.BiFunction<String, String, String> paragraph = (properties, separator) -> inlineObjectDocumentXml(
+                properties, List.of(textRunXml("Cho "), NATIVE_MATH, separator, objectRunXml(first), tail));
+        java.util.function.Function<String, String> styled =
+                style -> paragraph.apply("", styledTextRunXml("<w:rStyle w:val=\"" + style + "\"/>", "x"));
+        String noDefaults = "";
+        String styles = stylesXml(noDefaults,
+                characterStyleXml("ReviewHidden", null, "<w:vanish/>"),
+                characterStyleXml("ReviewShown", null, "<w:b/>"),
+                characterStyleXml("ShownChild", "ReviewShown", "<w:i/>"),
+                characterStyleXml("SwitchedOff", null, "<w:vanish w:val=\"0\"/>"),
+                characterStyleXml("HiddenChild", "ReviewHidden", "<w:b/>"),
+                characterStyleXml("HiddenChildOff", "ReviewHidden", "<w:vanish w:val=\"0\"/>"),
+                characterStyleXml("HiddenGrandchild", "HiddenChild", ""),
+                characterStyleXml("OrphanChild", "Nowhere", "<w:b/>"),
+                characterStyleXml("LoopA", "LoopB", ""),
+                characterStyleXml("LoopB", "LoopA", ""),
+                "<w:style w:type=\"paragraph\" w:styleId=\"HiddenParagraph\"><w:name w:val=\"HiddenParagraph\"/>"
+                        + "<w:rPr><w:vanish/></w:rPr></w:style>",
+                "<w:style w:type=\"paragraph\" w:styleId=\"ShownParagraph\"><w:name w:val=\"ShownParagraph\"/>"
+                        + "<w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr></w:style>",
+                "<w:style w:type=\"paragraph\" w:styleId=\"HiddenParagraphChild\"><w:name w:val=\"HiddenParagraphChild\"/>"
+                        + "<w:basedOn w:val=\"HiddenParagraph\"/></w:style>");
+
+        // The fixture's styles part is a real part of the package and POI reads the style from it.
+        Path probeDir = Files.createTempDirectory("docx-patch-native-style-fixture");
+        writeMinimalDocx(probeDir.resolve("input.docx"), styled.apply("ReviewHidden"), objects, styles, null);
+        try (var document = new org.apache.poi.xwpf.usermodel.XWPFDocument(Files.newInputStream(probeDir.resolve("input.docx")))) {
+            assertEquals("character", document.getStyles().getStyle("ReviewHidden").getType().toString());
+        }
+        assertTrue(styled.apply("ReviewHidden").contains("<w:rStyle w:val=\"ReviewHidden\"/>"));
+        assertFalse(styled.apply("ReviewHidden").contains("<w:vanish"), "the run has no hidden state of its own");
+
+        assertKeptForNativeOmml("character style hides the run", styled.apply("ReviewHidden"), styles, objects);
+        assertKeptForNativeOmml("hidden state inherited through basedOn", styled.apply("HiddenChild"), styles, objects);
+        assertKeptForNativeOmml("hidden state inherited through two basedOn steps", styled.apply("HiddenGrandchild"), styles, objects);
+        // Word shows these two runs (a style can switch off what its parent switched on, and the
+        // state flips between a hiding paragraph style and a hiding character style). The check
+        // does not work that out and does not read a style's off value as the absolute "shown"
+        // it is on a run: once a style that applies switches it on, the run is no separator.
+        assertKeptForNativeOmml("child style writes vanish off over a hidden parent", styled.apply("HiddenChildOff"), styles, objects);
+        assertKeptForNativeOmml("hiding paragraph style and hiding character style together",
+                paragraph.apply("<w:pPr><w:pStyle w:val=\"HiddenParagraph\"/></w:pPr>",
+                        styledTextRunXml("<w:rStyle w:val=\"ReviewHidden\"/>", "x")), styles, objects);
+        assertKeptForNativeOmml("paragraph style hides its runs",
+                paragraph.apply("<w:pPr><w:pStyle w:val=\"HiddenParagraph\"/></w:pPr>", textRunXml(" x ")), styles, objects);
+        assertKeptForNativeOmml("paragraph style inherits the hidden state",
+                paragraph.apply("<w:pPr><w:pStyle w:val=\"HiddenParagraphChild\"/></w:pPr>", textRunXml(" x ")), styles, objects);
+        assertKeptForNativeOmml("character style that is not in the styles part", styled.apply("Nowhere"), styles, objects);
+        assertKeptForNativeOmml("basedOn points outside the styles part", styled.apply("OrphanChild"), styles, objects);
+        assertKeptForNativeOmml("basedOn loop", styled.apply("LoopA"), styles, objects);
+        assertKeptForNativeOmml("style reference without a styles part", styled.apply("ReviewHidden"), null, objects);
+        assertKeptForNativeOmml("run defaults hide every run", paragraph.apply("", textRunXml(" x ")),
+                stylesXml(noDefaults).replace("<w:docDefaults>", "<w:docDefaults><w:rPrDefault><w:rPr><w:vanish/></w:rPr></w:rPrDefault>"),
+                objects);
+        assertKeptForNativeOmml("default paragraph style hides its runs", paragraph.apply("", textRunXml(" x ")),
+                stylesXml(noDefaults, "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/>"
+                        + "<w:rPr><w:vanish/></w:rPr></w:style>"), objects);
+        assertKeptForNativeOmml("default character style hides runs without a style", paragraph.apply("", textRunXml(" x ")),
+                stylesXml(noDefaults, "<w:style w:type=\"character\" w:default=\"1\" w:styleId=\"DefaultFont\">"
+                        + "<w:name w:val=\"DefaultFont\"/><w:rPr><w:vanish/></w:rPr></w:style>"), objects);
+        String cellRuns = String.join("", List.of(textRunXml("Cho "), NATIVE_MATH, textRunXml(" x "), objectRunXml(first), tail));
+        String hiddenTableStyles = stylesXml(noDefaults, "<w:style w:type=\"table\" w:styleId=\"HiddenFirstRow\">"
+                + "<w:name w:val=\"HiddenFirstRow\"/><w:tblStylePr w:type=\"firstRow\"><w:rPr><w:vanish/></w:rPr></w:tblStylePr></w:style>",
+                "<w:style w:type=\"table\" w:styleId=\"PlainTable\"><w:name w:val=\"PlainTable\"/><w:rPr><w:b/></w:rPr></w:style>");
+        assertKeptForNativeOmml("table style that hides text in some cells",
+                tableObjectDocumentXml("<w:tblStyle w:val=\"HiddenFirstRow\"/>", "", List.of(cellRuns)), hiddenTableStyles, objects);
+
+        // Styles that are followed to the end and never switch the hidden state on leave the run shown.
+        assertPatchedBesideNativeOmml("character style that shows its text", styled.apply("ReviewShown"), styles, objects);
+        assertPatchedBesideNativeOmml("shown style based on a shown style", styled.apply("ShownChild"), styles, objects);
+        assertPatchedBesideNativeOmml("style that only writes vanish off", styled.apply("SwitchedOff"), styles, objects);
+        assertPatchedBesideNativeOmml("paragraph style that shows its text",
+                paragraph.apply("<w:pPr><w:pStyle w:val=\"ShownParagraph\"/></w:pPr>", textRunXml(" x ")), styles, objects);
+        assertPatchedBesideNativeOmml("table style that shows its text",
+                tableObjectDocumentXml("<w:tblStyle w:val=\"PlainTable\"/>", "", List.of(cellRuns)), hiddenTableStyles, objects);
+        // Direct formatting is absolute: switched off on the run, the text is shown whatever the style says.
+        for (String off : List.of("0", "false", "off")) {
+            assertPatchedBesideNativeOmml("vanish " + off + " on the run over a hiding style",
+                    paragraph.apply("", styledTextRunXml("<w:rStyle w:val=\"ReviewHidden\"/><w:vanish w:val=\"" + off + "\"/>", "x")),
+                    styles, objects);
+        }
+        // ... and switched on, it hides the run whatever the style says.
+        assertKeptForNativeOmml("vanish on the run over a shown style",
+                paragraph.apply("", styledTextRunXml("<w:rStyle w:val=\"ReviewShown\"/><w:vanish/>", "x")), styles, objects);
+    }
+
+    // U+200B is a character in the file with no width on the page, and so are the other Unicode
+    // format characters: text made only of them shows nothing between the equation and the object,
+    // with or without xml:space="preserve".
+    @Test
+    void keepsObjectsWhenOnlyZeroWidthSpaceSeparatesNativeOmmlAndAnObject() throws Exception {
+        MathObjectRef first = mathObjectRef(1, wmfMathml("a", "+", "1"));
+        MathObjectRef second = mathObjectRef(2, wmfMathml("b", "-", "2"));
+        var objects = List.of(first, second);
+        String tail = textRunXml(" + ") + objectRunXml(second) + textRunXml(" xong.");
+        java.util.function.BiFunction<String, String, List<String>> paragraph = (space, text) -> List.of(
+                textRunXml("Cho "), NATIVE_MATH, "<w:r><w:t" + space + ">" + text + "</w:t></w:r>", objectRunXml(first), tail);
+        String preserve = " xml:space=\"preserve\"";
+
+        // The entity really is the single code point U+200B once the fixture is parsed.
+        var separator = (org.w3c.dom.Element) equationParagraph(inlineObjectDocumentXml("", paragraph.apply("", "&#x200B;")))
+                .getElementsByTagNameNS(WORD_NS, "t").item(1);
+        assertArrayEquals(new int[] {0x200B}, separator.getTextContent().codePoints().toArray());
+
+        assertKeptForNativeOmml("one zero-width space", paragraph.apply("", "&#x200B;"), objects);
+        assertKeptForNativeOmml("one zero-width space, preserved", paragraph.apply(preserve, "&#x200B;"), objects);
+        assertKeptForNativeOmml("several zero-width spaces, preserved", paragraph.apply(preserve, "&#x200B;&#x200B;&#x200B;"), objects);
+        assertKeptForNativeOmml("zero-width space with white space the file does not preserve",
+                paragraph.apply("", " &#x200B; "), objects);
+        for (String format : List.of("&#x200C;", "&#x200D;", "&#x2060;", "&#xFEFF;", "&#xAD;")) {
+            assertKeptForNativeOmml("format character " + format, paragraph.apply(preserve, format), objects);
+        }
+
+        // Anything shown beside it still separates: a letter, or a space the file preserves.
+        assertPatchedBesideNativeOmml("zero-width space beside a letter", paragraph.apply("", "&#x200B;x"), objects);
+        assertPatchedBesideNativeOmml("zero-width space beside a preserved space", paragraph.apply(preserve, "&#x200B; "), objects);
+        assertPatchedBesideNativeOmml("no-break space", paragraph.apply("", "&#xA0;"), objects);
+    }
+
+    // Other reasons to keep the objects still apply in a paragraph whose native equation stands
+    // apart: a missing sidecar, a failed conversion and an unseparated following letter.
+    @Test
+    void keepsOtherRetentionReasonsBesideIsolatedNativeOmml() throws Exception {
+        var cobalt = nuclide(1, "Co", "27", "60");
+        var nickel = nuclide(2, "Ni", "28", "60");
+        var emptyBase = mathObjectRef(2, "<math><msubsup><mrow/><mn>28</mn><mn>60</mn></msubsup><mi>Ni</mi></math>");
+        record Case(String label, List<String> paragraph, List<MathObjectRef> objects, List<MathObjectRef> manifest,
+                    PatchSkipReason reason, int unresolved) { }
+        var glued = new java.util.ArrayList<>(isolatedNativeMathParagraph(cobalt, nickel));
+        glued.set(3, textRunXml("phân rã thành hạt nhân "));
+        for (Case c : List.of(
+                new Case("missing sidecar", isolatedNativeMathParagraph(cobalt, nickel), List.of(cobalt, nickel),
+                        List.of(cobalt), PatchSkipReason.UNRESOLVED_MANIFEST, 1),
+                new Case("empty script base", isolatedNativeMathParagraph(cobalt, emptyBase), List.of(cobalt, emptyBase),
+                        List.of(cobalt, emptyBase), PatchSkipReason.OMML_CONVERSION_FAILED, 1),
+                new Case("letter right after an object", glued, List.of(cobalt, nickel),
+                        List.of(cobalt, nickel), PatchSkipReason.INLINE_SPACING_REQUIRES_REVIEW, 0))) {
+            Path tempDir = Files.createTempDirectory("docx-patch-native-retained");
+            Path input = tempDir.resolve("input.docx");
+            Path output = tempDir.resolve("output.docx");
+            writeMinimalDocx(input, inlineObjectDocumentXml("", c.paragraph()), c.objects());
+            var summary = new DocxMathPatchMain(
+                    ManifestMathSidecarRepository.load(writeManifest(tempDir, c.manifest()))).patch(input, output);
+            assertEquals(0, summary.patchedInline(), c.label());
+            assertEquals(c.unresolved(), summary.unresolved(), c.label());
+            assertEquals(1, summary.skippedMultiObjectParagraphs(), c.label());
+            assertEquals(1, summary.skipBreakdownCount(c.reason()), c.label());
+            assertEquals(0, summary.skipBreakdownCount(PatchSkipReason.NATIVE_OMML_PRESENT), c.label());
+            assertArrayEquals(Files.readAllBytes(input), Files.readAllBytes(output), c.label());
+        }
+    }
+
+    // Neither a failure on the second object nor an edit that would drop the source equation
+    // reaches the document: the first object, the source equation and the picture stay exactly
+    // as they were, and the next paragraph still patches.
+    @Test
+    void leavesNativeOmmlParagraphIntactWhenSecondReplacementFailsOrSourceMathIsDropped() throws Exception {
+        var cobalt = nuclide(1, "Co", "27", "60");
+        var nickel = nuclide(2, "Ni", "28", "60");
+        var tail = mathObjectRef(3, wmfMathml("d", "+", "4"));
+        var objects = List.of(cobalt, nickel, tail);
+        String documentXml = twoParagraphDocumentXml(isolatedNativeMathParagraph(cobalt, nickel),
+                List.of(textRunXml("Sau "), objectRunXml(tail)));
+        java.util.function.ObjIntConsumer<org.w3c.dom.Node> failOnSecond = (working, replaced) -> {
+            if (replaced == 2) throw new IllegalStateException("injected failure on the second replacement");
+        };
+        java.util.function.ObjIntConsumer<org.w3c.dom.Node> dropSourceMath = (working, replaced) -> {
+            for (var c = working.getFirstChild(); c != null; c = c.getNextSibling()) {
+                if ("oMath".equals(c.getLocalName()) && "H".equals(textOf(c))) {
+                    working.removeChild(c);
+                    return;
+                }
+            }
+        };
+        for (var fault : List.of(failOnSecond, dropSourceMath)) {
+            Path temp = Files.createTempDirectory("docx-patch-native-fault");
+            Path input = temp.resolve("input.docx");
+            Path output = temp.resolve("output.docx");
+            writeMinimalDocx(input, documentXml, objects);
+            var summary = new DocxMathPatchMain(
+                    ManifestMathSidecarRepository.load(writeManifest(temp, objects)),
+                    new BasicMathmlNormalizer(), new XsltMathmlToOmmlConverter(), new XmlBeansOmmlInjector(fault),
+                    new DocxWalker(new PoiMathSourceDetector()), new InlineSafetyEvaluator(),
+                    new MultiObjectSafetyEvaluator(), DocxMathPatchMain.LogLevel.SUMMARY).patch(input, output);
+
+            assertEquals(1, summary.patchedInline());
+            assertEquals(2, summary.unresolved());
+            assertEquals(1, summary.skipBreakdownCount(PatchSkipReason.XML_MUTATION_ROLLBACK));
+            var source = bodyParagraphs(documentXml);
+            var patched = bodyParagraphs(readDocumentXml(output));
+            assertEquals(signature(source.get(0)), signature(patched.get(0)));
+            assertEquals(List.of("r{}[t'Sau ']", "math'd+4'"), paragraphSequence(patched.get(1)));
+        }
     }
 
     @Test
@@ -1372,7 +1895,7 @@ final class DocxMathPatchWorkflowTest {
         Path tempDir = Files.createTempDirectory("docx-patch-mixed-copy");
         Path input = tempDir.resolve("input.docx");
         Path output = tempDir.resolve("output.docx");
-        writeMinimalDocx(input, nativeOmmlAndMultiObjectDocumentXml(List.of(first, second)), List.of(first, second));
+        writeMinimalDocx(input, adjacentNativeOmmlAndMultiObjectDocumentXml(List.of(first, second)), List.of(first, second));
 
         DocxMathPatchMain.PatchSummary summary = new DocxMathPatchMain(
                 ManifestMathSidecarRepository.load(writeManifest(tempDir, List.of(first, second)))
@@ -1701,7 +2224,10 @@ final class DocxMathPatchWorkflowTest {
             assertEquals(1, missing.summary.skipBreakdownCount(PatchSkipReason.UNRESOLVED_MANIFEST));
             assertEquals(0, missing.summary.skipBreakdownCount(PatchSkipReason.INLINE_SPACING_REQUIRES_REVIEW));
             assertEquals(missingSource, missing.xml);
-            String nativeSource = inlineObjectDocumentXml("<m:oMath><m:r><m:t>z</m:t></m:r></m:oMath>", runs);
+            // Directly against the first object in the multi-object case, so the native guard decides.
+            var nativeRuns = new java.util.ArrayList<>(runs);
+            nativeRuns.add(1, "<m:oMath><m:r><m:t>z</m:t></m:r></m:oMath>");
+            String nativeSource = inlineObjectDocumentXml("", nativeRuns);
             var nativeResult = runPatch(nativeSource, objects, List.of());
             assertEquals(1, nativeResult.summary.skipBreakdownCount(PatchSkipReason.NATIVE_OMML_PRESENT));
             assertEquals(0, nativeResult.summary.unresolved());
@@ -2155,10 +2681,12 @@ final class DocxMathPatchWorkflowTest {
                 """.formatted(prefixXml, joined, sectionXml());
     }
 
-    private static String nativeOmmlAndMultiObjectDocumentXml(List<MathObjectRef> objects) {
+    // The native equation sits directly against the first object, with no prose between them.
+    private static String adjacentNativeOmmlAndMultiObjectDocumentXml(List<MathObjectRef> objects) {
         return inlineObjectDocumentXml(
-                "<m:oMath><m:r><m:t>z</m:t></m:r></m:oMath>",
-                List.of(textRunXml("mix "), objectRunXml(objects.get(0)), textRunXml(" + "), objectRunXml(objects.get(1)))
+                "",
+                List.of(textRunXml("mix "), "<m:oMath><m:r><m:t>z</m:t></m:r></m:oMath>", objectRunXml(objects.get(0)),
+                        textRunXml(" + "), objectRunXml(objects.get(1)))
         );
     }
 
