@@ -198,10 +198,13 @@ final class DocxMathPatchWorkflowTest {
 
     @Test
     void retainsSourceWhenRealDegreeOrNuclidePatternProducesAnEmptyScriptBase() throws Exception {
-        // The second to last shapes are real corpus neighbours of the converted nuclide below: a
-        // token with fused punctuation, split letter tokens, and a reaction with more terms.
+        // The first shape is a degree whose superscript has no base at all (an empty group; the
+        // source declares nothing to hold it). The degree whose base is a declared thin space has
+        // its own tests below. The second to last shapes are real corpus neighbours of the
+        // converted nuclide below: a token with fused punctuation, split letter tokens, and a
+        // reaction with more terms.
         for (String mathml : List.of(
-                "<math><mtext>0</mtext><msup><mspace width=\"0.08em\"/><mtext>o</mtext></msup><mtext>C?</mtext></math>",
+                "<math><mtext>0</mtext><msup><mrow/><mtext>o</mtext></msup><mtext>C?</mtext></math>",
                 "<math><msubsup><mrow/><mn>86</mn><mn>222</mn></msubsup><mtext>Ra,</mtext></math>",
                 "<math><msubsup><mrow/><mn>27</mn><mn>60</mn></msubsup><mi>C</mi><mi>o</mi></math>",
                 "<math><msup><mrow/><mn>131</mn></msup><mn>53</mn><mi>I</mi></math>",
@@ -216,6 +219,164 @@ final class DocxMathPatchWorkflowTest {
             assertEquals(java.util.Map.of("missing_script_base", 1), result.summary.conversionDiagnostics(), mathml);
             assertEquals(signature(equationParagraph(source)), signature(equationParagraph(result.xml)), mathml);
         }
+    }
+
+    // Real Li_Nghe_An_L5 sidecar (MTEF: text '0', a thin-space character, a superscript template
+    // holding text 'o', text 'C', a thin space, text '?'; the preview shows 0 followed by a gap and
+    // a raised o). The superscript hangs on the space the source declares, not on the digit. The
+    // space becomes the base as one hair space; the Latin o stays the superscript.
+    private static final String THIN_SPACE_TEXT_SUPERSCRIPT_MATHML =
+            "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mtext xmlns:tr=\"http://transpect.io\">0</mtext>"
+                    + "<msup xmlns:tr=\"http://transpect.io\"><mspace width=\"0.08em\"/><mtext>o</mtext></msup>"
+                    + "<mtext xmlns:tr=\"http://transpect.io\">C</mtext><mspace xmlns:tr=\"http://transpect.io\" width=\"0.08em\"/>"
+                    + "<mtext xmlns:tr=\"http://transpect.io\">?</mtext></math>";
+
+    @Test
+    void convertsTextSuperscriptHeldByTheThinSpaceThatFollowsATextToken() throws Exception {
+        var object = mathObjectRef(1, THIN_SPACE_TEXT_SUPERSCRIPT_MATHML);
+        // The source paragraph ends with the object, after text that ends in a space.
+        String source = inlineObjectDocumentXml("", List.of(textRunXml("thu được nước đá "), textRunXml("ở "), objectRunXml(object)));
+        var result = runPatch(source, List.of(object), List.of(object));
+
+        assertEquals(1, result.summary.patchedBlocks() + result.summary.patchedInline());
+        assertEquals(0, result.summary.unresolved());
+        assertEquals(java.util.Map.of(), result.summary.conversionDiagnostics());
+        var doc = parseNamespaceAware(result.xml);
+        assertEquals(0, doc.getElementsByTagNameNS(WORD_NS, "object").getLength(), "exactly the one object is replaced");
+        assertEquals(1, doc.getElementsByTagNameNS(OMML_NS, "oMath").getLength());
+        assertEquals(List.of("r{}[t'thu được nước đá ']", "r{}[t'ở ']", "math'0\u200AoC?'"),
+                paragraphSequence(equationParagraph(result.xml)));
+
+        var math = (org.w3c.dom.Element) doc.getElementsByTagNameNS(OMML_NS, "oMath").item(0);
+        for (String other : List.of("sSub", "sSubSup", "sPre")) {
+            assertEquals(0, math.getElementsByTagNameNS(OMML_NS, other).getLength(), other);
+        }
+        var superscript = onlyDescendant(math, OMML_NS, "sSup");
+        assertEquals(List.of("e'\u200A'", "sup'o'"), scriptParts(superscript), "the space is the base, the Latin o the superscript");
+        // Row order around the script: the digit before it, then C and the question mark.
+        var row = new java.util.ArrayList<String>();
+        for (var c = superscript.getParentNode().getFirstChild(); c != null; c = c.getNextSibling()) {
+            if (c instanceof org.w3c.dom.Element e && !e.getLocalName().endsWith("Pr")) {
+                row.add("r".equals(e.getLocalName()) ? "r'" + textOf(onlyDescendant(e, OMML_NS, "t")) + "'" : e.getLocalName());
+            }
+        }
+        assertEquals(List.of("r'0'", "sSup", "r'C'", "r'?'"), row, "the digit stays outside the base");
+        var base = (org.w3c.dom.Element) superscript.getElementsByTagNameNS(OMML_NS, "e").item(0);
+        assertEquals(1, base.getElementsByTagNameNS(OMML_NS, "r").getLength());
+        assertEquals(1, base.getElementsByTagNameNS(OMML_NS, "nor").getLength(), "the space is a normal-text run");
+        assertEquals("preserve", onlyDescendant(base, OMML_NS, "t").getAttributeNS("http://www.w3.org/XML/1998/namespace", "space"));
+    }
+
+    // Near misses of the shape above. None of them has source evidence, so the object is kept:
+    // a space base without a token before it, on another script kind, of another width, of no
+    // width, under a math-mode token, holding a nested script, or after a non-text token.
+    @Test
+    void retainsSourceWhenASpaceScriptBaseIsNotTheVerifiedThinSpaceShape() throws Exception {
+        String thin = "<mspace width=\"0.08em\"/>";
+        for (String mathml : List.of(
+                "<math><msup>" + thin + "<mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><mtext>H</mtext><msub>" + thin + "<mtext>2</mtext></msub><mtext>O</mtext></math>",
+                "<math><mtext>0</mtext><msubsup>" + thin + "<mtext>a</mtext><mtext>o</mtext></msubsup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup><mspace width=\"0.16em\"/><mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup><mspace width=\"1em\"/><mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup><mspace width=\"0em\"/><mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup><mspace/><mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup><mtext>&#x200B;</mtext><mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup><mrow/><mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><mn>10</mn><msup>" + thin + "<mn>2</mn></msup><mi>x</mi></math>",
+                "<math><mtext>0</mtext><msup>" + thin + "<mi>x</mi></msup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup>" + thin + "<msup>" + thin + "<mtext>o</mtext></msup></msup><mtext>C</mtext></math>",
+                "<math><mtext>0</mtext><msup>" + thin + "<msup><mtext>o</mtext><mtext>2</mtext></msup></msup><mtext>C</mtext></math>",
+                "<math><mi>x</mi><mo>+</mo><msup>" + thin + "<mtext>o</mtext></msup><mtext>C</mtext></math>",
+                "<math><msqrt><mtext>2</mtext></msqrt><msup>" + thin + "<mtext>o</mtext></msup><mtext>C</mtext></math>")) {
+            var object = mathObjectRef(1, mathml);
+            String source = inlineObjectDocumentXml("", List.of(textRunXml("ở "), objectRunXml(object)));
+            var result = runPatch(source, List.of(object), List.of(object));
+            assertEquals(0, result.summary.patchedBlocks() + result.summary.patchedInline(), mathml);
+            assertEquals(1, result.summary.skipBreakdownCount(PatchSkipReason.OMML_CONVERSION_FAILED), mathml);
+            assertEquals(java.util.Map.of("missing_script_base", 1), result.summary.conversionDiagnostics(), mathml);
+            assertEquals(signature(equationParagraph(source)), signature(equationParagraph(result.xml)), mathml);
+        }
+    }
+
+    // The verified source space is exactly <mspace width="0.08em"/> with no other attribute. Any
+    // other width that would also fall below the thin-space threshold, another unit, or a further
+    // presentation attribute is a different, unverified source: the object is kept. Only the
+    // space under the superscript is varied; the rest of the real sidecar stays as it is.
+    @Test
+    void retainsSourceWhenTheSuperscriptSpaceIsNotExactlyTheVerifiedWidth() throws Exception {
+        String verifiedBase = "<msup xmlns:tr=\"http://transpect.io\"><mspace width=\"0.08em\"/>";
+        assertEquals(1, THIN_SPACE_TEXT_SUPERSCRIPT_MATHML.split(java.util.regex.Pattern.quote(verifiedBase), -1).length - 1);
+        var failures = new java.util.ArrayList<String>();
+        for (String base : List.of(
+                "<mspace width=\"0.01em\"/>",
+                "<mspace width=\"0.1pt\"/>",
+                "<mspace width=\"0.08em\" height=\"1em\"/>",
+                "<mspace width=\"0.08em\" depth=\"0.2em\"/>",
+                "<mspace width=\"0.08em\" mathbackground=\"red\"/>",
+                "<mspace width=\"0.08em\" linebreak=\"newline\"/>",
+                "<mspace width=\"0.080em\"/>",
+                "<mspace width=\".08em\"/>",
+                "<mspace width=\"0.08EM\"/>",
+                "<mspace width=\"0.8pt\"/>",
+                "<mspace width=\"0.16ex\"/>",
+                "<mspace width=\"0.11em\"/>",
+                "<mspace width=\"0.08em\"><mtext>x</mtext></mspace>")) {
+            String mathml = THIN_SPACE_TEXT_SUPERSCRIPT_MATHML.replace(verifiedBase,
+                    "<msup xmlns:tr=\"http://transpect.io\">" + base);
+            var object = mathObjectRef(1, mathml);
+            String source = inlineObjectDocumentXml("", List.of(textRunXml("thu được nước đá "), textRunXml("ở "), objectRunXml(object)));
+            Path temp = Files.createTempDirectory("dsmt4-space-base-width");
+            Path input = temp.resolve("input.docx");
+            Path output = temp.resolve("output.docx");
+            writeMinimalDocx(input, source, List.of(object));
+            var summary = new DocxMathPatchMain(
+                    ManifestMathSidecarRepository.load(writeManifest(temp, List.of(object)))).patch(input, output);
+            var problems = new java.util.ArrayList<String>();
+            if (summary.patchedBlocks() + summary.patchedInline() != 0) problems.add("patched");
+            if (summary.skipBreakdownCount(PatchSkipReason.OMML_CONVERSION_FAILED) != 1) problems.add("no conversion failure");
+            if (!java.util.Map.of("missing_script_base", 1).equals(summary.conversionDiagnostics())) {
+                problems.add("diagnostics " + summary.conversionDiagnostics());
+            }
+            if (!java.util.Arrays.equals(Files.readAllBytes(input), Files.readAllBytes(output))) problems.add("output differs from source");
+            if (!problems.isEmpty()) failures.add(base + " -> " + problems);
+        }
+        assertEquals(List.of(), failures, "every variant keeps its object and the source bytes");
+    }
+
+    // Real Toan_TQB_HN_Lx paragraph shape: two solid names among other inline equations. Only the
+    // run kind of the period changes; text, order and the neighbouring equation stay as they were.
+    @Test
+    void keepsTheSolidNamePeriodTightWithoutChangingTextOrOrder() throws Exception {
+        String pyramid = "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi xmlns:tr=\"http://transpect.io\">S</mi>"
+                + "<mo xmlns:tr=\"http://transpect.io\">.</mo><mi xmlns:tr=\"http://transpect.io\">A</mi>"
+                + "<mi xmlns:tr=\"http://transpect.io\">B</mi><mi xmlns:tr=\"http://transpect.io\">C</mi>"
+                + "<mi xmlns:tr=\"http://transpect.io\">D</mi></math>";
+        var name = mathObjectRef(1, pyramid);
+        var base = mathObjectRef(2, "<math><mi>A</mi><mi>B</mi><mi>C</mi><mi>D</mi></math>");
+        var product = mathObjectRef(3, "<math><mn>3,5</mn><mo>.</mo><mn>10</mn></math>");
+        var objects = List.of(name, base, product);
+        String source = inlineObjectDocumentXml("", List.of(textRunXml("Cho hình chóp "), objectRunXml(name),
+                textRunXml(" có đáy "), objectRunXml(base), textRunXml(" và "), objectRunXml(product), textRunXml(".")));
+        var result = runPatch(source, objects, objects);
+
+        assertEquals(3, result.summary.patchedInline());
+        assertEquals(0, result.summary.unresolved());
+        assertEquals(List.of("r{}[t'Cho hình chóp ']", "math'S.ABCD'", "r{}[t' có đáy ']", "math'ABCD'",
+                        "r{}[t' và ']", "math'3,5.10'", "r{}[t'.']"),
+                paragraphSequence(equationParagraph(result.xml)));
+        var equations = parseNamespaceAware(result.xml).getElementsByTagNameNS(OMML_NS, "oMath");
+        var normalText = new java.util.ArrayList<String>();
+        for (int i = 0; i < equations.getLength(); i++) {
+            var runs = ((org.w3c.dom.Element) equations.item(i)).getElementsByTagNameNS(OMML_NS, "r");
+            for (int k = 0; k < runs.getLength(); k++) {
+                var run = (org.w3c.dom.Element) runs.item(k);
+                if (run.getElementsByTagNameNS(OMML_NS, "nor").getLength() > 0) {
+                    normalText.add(i + ":" + textOf(onlyDescendant(run, OMML_NS, "t")));
+                }
+            }
+        }
+        assertEquals(List.of("0:."), normalText, "only the period of the solid name is a normal-text run");
     }
 
     // Real TN-THPT-2026 sidecar shape (MTEF: a sub/superscript template opening the equation,

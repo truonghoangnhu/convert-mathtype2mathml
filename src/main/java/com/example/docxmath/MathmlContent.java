@@ -120,10 +120,92 @@ public final class MathmlContent {
                         break;
                     }
                 }
-                if (base == null || !hasScriptBaseContent(base, ns)) return true;
+                if (base == null) return true;
+                if (!hasScriptBaseContent(base, ns)
+                        && !isTextSuperscriptOnDeclaredThinSpace((Element) scripts.item(i), base, ns)) return true;
             }
         }
         return false;
+    }
+
+    private static final String SCRIPT_BASE_SPACE = "\u200A";
+
+    // The one space-only base that is not a missing base: the hair space the stylesheet writes for
+    // a thin space which the source itself puts under a superscript (mml2omml.xsl, mspace). Only
+    // the verified text shape qualifies: m:sSup whose base is exactly that one normal-text space
+    // and whose superscript is normal text, directly after a normal-text run that shows something.
+    // Other script kinds, other or repeated spaces, nested scripts, math-mode neighbours and a
+    // script that opens its row are still rejected.
+    private static boolean isTextSuperscriptOnDeclaredThinSpace(Element script, Element base, String ns) {
+        if (!"sSup".equals(script.getLocalName())) return false;
+        var baseRuns = argumentChildren(base, ns);
+        if (baseRuns.size() != 1) return false;
+        Element space = baseRuns.get(0);
+        Element spaceText = onlyText(space, ns);
+        if (normalText(space, ns) == null || spaceText == null
+                || !SCRIPT_BASE_SPACE.equals(spaceText.getTextContent())
+                || !"preserve".equals(spaceText.getAttributeNS(XMLConstants.XML_NS_URI, "space"))) return false;
+
+        Element superscript = null;
+        for (Node child = script.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element e && ns.equals(e.getNamespaceURI()) && "sup".equals(e.getLocalName())) superscript = e;
+        }
+        if (superscript == null) return false;
+        var raised = argumentChildren(superscript, ns);
+        if (raised.isEmpty()) return false;
+        boolean shown = false;
+        for (Element run : raised) {
+            String text = normalText(run, ns);
+            if (text == null) return false;
+            shown |= hasVisibleCodePoint(text);
+        }
+        if (!shown) return false;
+
+        Node before = script.getPreviousSibling();
+        while (before != null && !(before instanceof Element)) before = before.getPreviousSibling();
+        if (!(before instanceof Element token)) return false;
+        String tokenText = normalText(token, ns);
+        return tokenText != null && hasVisibleCodePoint(tokenText);
+    }
+
+    /** Element children of a math argument, without its property elements. */
+    private static java.util.List<Element> argumentChildren(Element argument, String ns) {
+        var children = new java.util.ArrayList<Element>();
+        for (Node child = argument.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element e && !(ns.equals(e.getNamespaceURI()) && e.getLocalName().endsWith("Pr"))) children.add(e);
+        }
+        return children;
+    }
+
+    /** The text of a normal-text math run that holds only text, otherwise null. */
+    private static String normalText(Element run, String ns) {
+        if (!ns.equals(run.getNamespaceURI()) || !"r".equals(run.getLocalName())) return null;
+        boolean normal = false;
+        StringBuilder text = new StringBuilder();
+        for (Node child = run.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (!(child instanceof Element e) || !ns.equals(e.getNamespaceURI())) continue;
+            if ("rPr".equals(e.getLocalName())) {
+                var nor = e.getElementsByTagNameNS(ns, "nor");
+                normal = nor.getLength() == 1
+                        && !Set.of("0", "false", "off").contains(((Element) nor.item(0)).getAttributeNS(ns, "val"));
+            } else if ("t".equals(e.getLocalName())) {
+                text.append(e.getTextContent());
+            } else {
+                return null;
+            }
+        }
+        return normal ? text.toString() : null;
+    }
+
+    private static Element onlyText(Element run, String ns) {
+        Element found = null;
+        for (Node child = run.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element e && ns.equals(e.getNamespaceURI()) && "t".equals(e.getLocalName())) {
+                if (found != null) return null;
+                found = e;
+            }
+        }
+        return found;
     }
 
     private static boolean hasScriptBaseContent(Element element, String ns) {

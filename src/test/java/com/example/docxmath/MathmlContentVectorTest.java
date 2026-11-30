@@ -117,6 +117,59 @@ final class MathmlContentVectorTest {
         }
     }
 
+    // The single space-only base that passes: the hair space written for a thin space the source
+    // puts under a text superscript, directly after a text token (0, space, raised o, C). Each
+    // variation below changes one property of that shape and must still be rejected.
+    @Test
+    void acceptsOnlyTheVerifiedThinSpaceBaseUnderATextSuperscript() {
+        String nor = "<m:rPr><m:nor/></m:rPr>";
+        String zero = "<m:r>" + nor + "<m:t>0</m:t></m:r>";
+        String hair = "<m:r>" + nor + "<m:t xml:space=\"preserve\">&#x200A;</m:t></m:r>";
+        String raised = "<m:sup><m:r>" + nor + "<m:t>o</m:t></m:r></m:sup>";
+        String rest = "<m:r>" + nor + "<m:t>C</m:t></m:r>";
+        String open = "<m:oMath xmlns:m=\"" + OMML_NS + "\">";
+        String verified = zero + "<m:sSup><m:e>" + hair + "</m:e>" + raised + "</m:sSup>" + rest;
+        assertEquals(null, MathmlContent.ommlRejectionReason(open + verified + "</m:oMath>"));
+        assertEquals(null, MathmlContent.ommlRejectionReason(open
+                + "<m:box><m:boxPr><m:noBreak m:val=\"on\"/></m:boxPr><m:e>" + verified + "</m:e></m:box></m:oMath>"));
+
+        java.util.Map<String, String> rejected = new java.util.LinkedHashMap<>();
+        rejected.put("no token before the script", "<m:sSup><m:e>" + hair + "</m:e>" + raised + "</m:sSup>" + rest);
+        rejected.put("math-mode token before the script",
+                "<m:r><m:t>x</m:t></m:r><m:sSup><m:e>" + hair + "</m:e>" + raised + "</m:sSup>" + rest);
+        rejected.put("invisible token before the script",
+                "<m:r>" + nor + "<m:t>&#x200B;</m:t></m:r><m:sSup><m:e>" + hair + "</m:e>" + raised + "</m:sSup>" + rest);
+        rejected.put("structure before the script", "<m:rad><m:deg/><m:e>" + zero + "</m:e></m:rad><m:sSup><m:e>"
+                + hair + "</m:e>" + raised + "</m:sSup>" + rest);
+        rejected.put("two spaces", zero + "<m:sSup><m:e>" + hair + hair + "</m:e>" + raised + "</m:sSup>" + rest);
+        rejected.put("two spaces in one run", zero + "<m:sSup><m:e><m:r>" + nor
+                + "<m:t xml:space=\"preserve\">&#x200A;&#x200A;</m:t></m:r></m:e>" + raised + "</m:sSup>" + rest);
+        for (String other : new String[]{" ", "&#xA0;", "&#x2003;", "&#x2006;", "&#x2009;", "&#x200B;", "&#x2062;", "&#xFEFF;", ""}) {
+            rejected.put("space U+" + other, zero + "<m:sSup><m:e><m:r>" + nor + "<m:t xml:space=\"preserve\">" + other
+                    + "</m:t></m:r></m:e>" + raised + "</m:sSup>" + rest);
+        }
+        rejected.put("space not preserved", zero + "<m:sSup><m:e><m:r>" + nor + "<m:t>&#x200A;</m:t></m:r></m:e>"
+                + raised + "</m:sSup>" + rest);
+        rejected.put("math-mode space run", zero + "<m:sSup><m:e><m:r><m:t xml:space=\"preserve\">&#x200A;</m:t></m:r></m:e>"
+                + raised + "</m:sSup>" + rest);
+        rejected.put("normal text switched off", zero + "<m:sSup><m:e><m:r><m:rPr><m:nor m:val=\"0\"/></m:rPr>"
+                + "<m:t xml:space=\"preserve\">&#x200A;</m:t></m:r></m:e>" + raised + "</m:sSup>" + rest);
+        rejected.put("space inside a box", zero + "<m:sSup><m:e><m:box><m:e>" + hair + "</m:e></m:box></m:e>" + raised
+                + "</m:sSup>" + rest);
+        rejected.put("math-mode superscript", zero + "<m:sSup><m:e>" + hair + "</m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup>" + rest);
+        rejected.put("empty superscript", zero + "<m:sSup><m:e>" + hair + "</m:e><m:sup/></m:sSup>" + rest);
+        rejected.put("space-only superscript", zero + "<m:sSup><m:e>" + hair + "</m:e><m:sup>" + hair + "</m:sup></m:sSup>" + rest);
+        rejected.put("nested script in the superscript", zero + "<m:sSup><m:e>" + hair + "</m:e><m:sup><m:sSup><m:e><m:r>" + nor
+                + "<m:t>o</m:t></m:r></m:e>" + raised + "</m:sSup></m:sup></m:sSup>" + rest);
+        rejected.put("subscript", zero + "<m:sSub><m:e>" + hair + "</m:e><m:sub><m:r>" + nor + "<m:t>o</m:t></m:r></m:sub></m:sSub>" + rest);
+        rejected.put("sub and superscript", zero + "<m:sSubSup><m:e>" + hair + "</m:e><m:sub><m:r>" + nor
+                + "<m:t>a</m:t></m:r></m:sub>" + raised + "</m:sSubSup>" + rest);
+        rejected.put("prescript", zero + "<m:sPre><m:sub><m:r>" + nor + "<m:t>a</m:t></m:r></m:sub>" + raised + "<m:e>" + hair
+                + "</m:e></m:sPre>" + rest);
+        rejected.forEach((label, body) ->
+                assertEquals("missing_script_base", MathmlContent.ommlRejectionReason(open + body + "</m:oMath>"), label));
+    }
+
     @Test
     void acceptsVisibleScriptBasesInsideBoxesAndStructuralBasesWithoutText() {
         for (String base : new String[]{

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare a separate MathML candidate for LibreOffice Math, never for Word.
 
-Bounded W/L/T/G/C/I/B/D/A/V compatibility rules measured on LibreOffice 26.8.0.3.
+Bounded W/L/T/G/C/I/B/D/A/V/S/P compatibility rules measured on LibreOffice 26.8.0.3.
 G groups explicitly unseparated ()/|| fence arguments. C completes only the
 demonstrated +/2+/3+ exponents on a single ASCII-letter mi base. I handles comma-decimal
 [a;b) intervals; B handles a leading |mi_sub_mi| followed by equals. D makes
@@ -11,6 +11,10 @@ A supplies left alignment for unstyled, flat three-row assignment systems using
 a generated StarMath annotation alongside the unchanged presentation MathML.
 Only integer/ASCII-letter terms and +/minus are accepted; annotation is authoritative
 in the measured importer, so unverified shapes and grammar never receive it.
+S keeps the slant of a whole bevelled fraction of two plain text tokens (the importer
+drops bevelled and stacks it) with a wideslash annotation. P keeps a declared thin
+space as the base of a text superscript that follows a text token (the importer drops
+the space and moves the script onto that token) with a blank-base annotation.
 Preparation
 does not validate formula equivalence, application rendering, or DOCX roundtrips.
 The mfenced expansion (F) investigated in scratch is deliberately not included.
@@ -147,6 +151,71 @@ def _vector_integer_triple_command(root):
     if i != len(tokens):
         return None
     return 'vec ' + vector[0].text + ' = left ( ' + ' '.join(result) + ' right )'
+
+
+_QUOTABLE = re.compile(r'[A-Za-z0-9]+')
+_QUOTABLE_TEXT = re.compile(r'[A-Za-z0-9?.,!]+')
+_THIN = {'width': '0.08em'}
+
+
+def _has_stray_text(root):
+    return any((len(n) and (n.text or '').strip(' \t\r\n'))
+               or (n.tail or '').strip(' \t\r\n') for n in root.iter())
+
+
+def _bevelled_fraction_command(root):
+    """Only a whole formula that is one bevelled fraction of two plain ASCII text tokens."""
+    if root.attrib or len(root) != 1 or _has_stray_text(root):
+        return None
+    fraction = root[0]
+    if not _is_math(fraction, 'mfrac') or fraction.attrib != {'bevelled': 'true'} or len(fraction) != 2:
+        return None
+    for part in fraction:
+        if (not _is_math(part, 'mtext') or part.attrib or len(part)
+                or not _QUOTABLE.fullmatch(part.text or '')):
+            return None
+    return '{ "%s" wideslash "%s" }' % (fraction[0].text, fraction[1].text)
+
+
+def _thin_space_superscript_command(root):
+    """Only a whole row of plain text tokens with one text superscript whose base is a declared
+    thin space, directly after a text token. Other thin spaces are left out, as the importer does."""
+    if root.attrib or len(root) != 1 or _has_stray_text(root):
+        return None
+    row = root[0]
+    if not _is_math(row, 'mrow') or row.attrib:
+        return None
+
+    def text_token(el):
+        return (_is_math(el, 'mtext') and not el.attrib and not len(el)
+                and _QUOTABLE_TEXT.fullmatch(el.text or ''))
+
+    parts, scripts, previous = [], 0, None
+    for el in row:
+        if text_token(el):
+            parts.append('"%s"' % el.text)
+        elif _is_math(el, 'mspace') and el.attrib == _THIN and not len(el):
+            pass
+        elif (_is_math(el, 'msup') and not el.attrib and len(el) == 2
+              and _is_math(el[0], 'mspace') and el[0].attrib == _THIN and not len(el[0])
+              and text_token(el[1]) and previous is not None and text_token(previous)):
+            parts.append('` ^ "%s"' % el[1].text)
+            scripts += 1
+        else:
+            return None
+        previous = el
+    if scripts != 1:
+        return None
+    return '{ ' + ' '.join(parts) + ' }'
+
+
+def _annotate(root, command):
+    semantics = ET.Element('{' + NS + '}semantics')
+    presentation = root[0]
+    root.remove(presentation)
+    semantics.append(presentation)
+    ET.SubElement(semantics, '{' + NS + '}annotation', {'encoding': 'StarMath 5.0'}).text = command
+    root.append(semantics)
 
 
 def _adapt(root):
@@ -412,8 +481,17 @@ def prepare(xml):
     if any(not _is_math(el) or _local(el) in META for el in root.iter()):
         report.update(status='needs_review', untested=[{
             'rule': '*', 'path': 'math',
-            'reason': 'mixed namespace or metadata input kept byte-identical; no W/L/T/G/C/I/B/D/A/V applied'}])
+            'reason': 'mixed namespace or metadata input kept byte-identical; no W/L/T/G/C/I/B/D/A/V/S/P applied'}])
         return xml, report
+    fraction_command = _bevelled_fraction_command(root)
+    if fraction_command is not None:
+        _annotate(root, fraction_command)
+        report.update(status='needs_review', changes=[{
+            'rule': 'S', 'path': 'math', 'command': fraction_command,
+            'annotation_encoding': 'StarMath 5.0',
+            'annotation_priority_measured_on': 'LibreOffice 26.8.0.3',
+            'scope': 'whole formula is one bevelled fraction of two plain ASCII text tokens'}])
+        return ET.tostring(root, encoding='unicode'), report
     command = _aligned_assignment_command(root)
     if command is not None:
         semantics = ET.Element('{' + NS + '}semantics')
@@ -442,6 +520,13 @@ def prepare(xml):
                         'annotation_encoding': 'StarMath 5.0',
                         'annotation_priority_measured_on': 'LibreOffice 26.8.0.3',
                         'scope': 'whole unstyled single-letter vector and three integer coordinates'})
+    space_command = None if vector_command is not None else _thin_space_superscript_command(root)
+    if space_command is not None:
+        _annotate(root, space_command)
+        changes.append({'rule': 'P', 'path': 'math', 'command': space_command,
+                        'annotation_encoding': 'StarMath 5.0',
+                        'annotation_priority_measured_on': 'LibreOffice 26.8.0.3',
+                        'scope': 'whole row of plain text tokens with one text superscript on a declared thin space'})
     report.update(status='needs_review', changes=changes, untested=untested)
     # Leave untouched input byte-identical whenever no rule applies.
     return (ET.tostring(root, encoding='unicode') if changes else xml), report
