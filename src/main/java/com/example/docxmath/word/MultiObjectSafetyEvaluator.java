@@ -24,7 +24,8 @@ public final class MultiObjectSafetyEvaluator {
         }
 
         XWPFParagraph paragraph = resolvedOccurrences.get(0).occurrence().paragraph();
-        if (resolvedOccurrences.stream().anyMatch(entry -> entry.occurrence().paragraphHasNativeOmml())) {
+        if (resolvedOccurrences.stream().anyMatch(entry -> entry.occurrence().paragraphHasNativeOmml())
+                && !NativeOmmlCoexistence.nativeMathStandsApartFromObjects(paragraph)) {
             return MultiObjectPatchPlan.skip(
                     paragraph,
                     MultiObjectPatchPlan.SkipReason.NATIVE_OMML_PRESENT,

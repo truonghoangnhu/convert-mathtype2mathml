@@ -242,7 +242,8 @@ public final class DocxMathPatchMain {
     }
 
     private MultiParagraphOutcome patchMultiObjectParagraph(List<MathOccurrence> occurrences) throws IOException {
-        if (occurrences.stream().anyMatch(MathOccurrence::paragraphHasNativeOmml)) {
+        if (occurrences.stream().anyMatch(MathOccurrence::paragraphHasNativeOmml)
+                && !NativeOmmlCoexistence.nativeMathStandsApartFromObjects(occurrences.get(0).paragraph())) {
             warn("Skipped multi-object paragraph: native OMML already present in paragraph");
             return MultiParagraphOutcome.skipped(
                     MultiObjectPatchPlan.SkipReason.NATIVE_OMML_PRESENT,

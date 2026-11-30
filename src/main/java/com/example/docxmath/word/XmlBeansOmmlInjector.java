@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntConsumer;
+import java.util.function.ObjIntConsumer;
 
 import org.xml.sax.InputSource;
 
@@ -36,7 +37,7 @@ public final class XmlBeansOmmlInjector implements OmmlInjector {
             "w", "kern", "position", "sz", "szCs", "highlight", "u", "effect", "bdr", "shd", "fitText",
             "vertAlign", "rtl", "cs", "em", "lang", "eastAsianLayout", "specVanish", "oMath");
 
-    private final IntConsumer afterReplacement;
+    private final ObjIntConsumer<Node> afterReplacement;
 
     public XmlBeansOmmlInjector() {
         this(replaced -> { });
@@ -44,6 +45,11 @@ public final class XmlBeansOmmlInjector implements OmmlInjector {
 
     // Test seam: runs after each object replacement on the working copy of a paragraph.
     XmlBeansOmmlInjector(IntConsumer afterReplacement) {
+        this((working, replaced) -> afterReplacement.accept(replaced));
+    }
+
+    // Test seam that also sees the working copy.
+    XmlBeansOmmlInjector(ObjIntConsumer<Node> afterReplacement) {
         this.afterReplacement = afterReplacement;
     }
 
@@ -88,7 +94,7 @@ public final class XmlBeansOmmlInjector implements OmmlInjector {
                     }
                     Node importedMath = ownerDocument.importNode(parseOmmlRoot(objectSegments.get(i).ommlXml()), true);
                     replaceObjectRun(working, targetParent, targetObject, buildInlineMath(ownerDocument, importedMath));
-                    afterReplacement.accept(i + 1);
+                    afterReplacement.accept(working, i + 1);
                 }
                 return true;
             });
@@ -126,7 +132,7 @@ public final class XmlBeansOmmlInjector implements OmmlInjector {
                     working.removeChild(child);
                 }
             }
-            afterReplacement.accept(1);
+            afterReplacement.accept(working, 1);
             return true;
         });
     }
@@ -158,7 +164,7 @@ public final class XmlBeansOmmlInjector implements OmmlInjector {
         return editParagraph(paragraph, List.of(targetObject), (working, workingTargets) -> {
             Node object = workingTargets.get(0);
             replaceObjectRun(working, object.getParentNode(), object, inlineMath);
-            afterReplacement.accept(1);
+            afterReplacement.accept(working, 1);
             return true;
         });
     }
@@ -205,6 +211,10 @@ public final class XmlBeansOmmlInjector implements OmmlInjector {
             Node live = liveByCopy.get(copy);
             result.add(live != null ? live : copy);
             if (live != null) kept.add(live);
+        }
+        // Equations already in the source are never part of an edit: all of them must be kept.
+        for (Node live = firstElement(paragraphNode); live != null; live = nextElement(live)) {
+            if (MATH_NS.equals(live.getNamespaceURI()) && !kept.contains(live)) return false;
         }
         // Kept children keep their order, so walk the live paragraph once: new nodes go in front of
         // the live child that is current (the run they replace), dropped children go when passed.

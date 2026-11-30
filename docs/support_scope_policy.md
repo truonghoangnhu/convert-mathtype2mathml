@@ -93,6 +93,34 @@ claim a new general DSMT4 decoder or bundle that runtime into Maven.
   Retention is not editable migration acceptance: Writer can display the retained
   OLE incompletely even when Word preserves it. See the
   [inline-boundary evidence](./working/dsmt4-history/codex_dsmt4_inline_boundary_2026-11-06.md).
+- A script whose base is empty or invisible keeps the OLE (`missing_script_base`); no
+  base is chosen from neighbouring tokens. One decoded shape is normalized instead
+  (2026-11-30): an equation that is exactly `msubsup(<mrow/>, mn, mn)` followed by one
+  `mtext` of letters, i.e. a MathType sub/superscript template opening the equation
+  before a single text token (TeX input `_{94}^{238}\mathrm{Pu}`). It becomes the
+  decoder's own prescript form, `mmultiscripts(base, mprescripts, sub, sup)`. A token
+  in front, further tokens after, fused punctuation (`Ra,`), `mi` or split letter
+  tokens, a single script, non-numeric scripts and attributes on those elements are
+  outside the rule and stay retained. A plain superscript on a number before a symbol
+  (`94^{238}` then `Pu`) already has its base and is converted as written.
+- A multi-object paragraph that also holds native OMML is patched only when the
+  structure separates the two (2026-11-30): each source equation is an inline `m:oMath`
+  child of the paragraph, each object is alone in its own run of that paragraph, the
+  paragraph holds only runs and bookmark/proofing markers besides, and no object run is
+  directly beside a source equation. "Beside" is judged by what is shown in the line:
+  shown text (preserved spaces included), a tab, a break, a symbol, an inline picture or
+  another object separates; a floating picture (`wp:anchor`), a hidden run, text made
+  only of zero-width format characters (U+200B and the like), an empty run and run
+  content the check does not know do not. A run counts as shown only when `w:vanish` is
+  switched off on the run itself, or when nothing that applies to it switches it on: the
+  run defaults, the paragraph style, the default character style, the styles of the
+  tables around the paragraph (conditional parts included), the run's character style,
+  and every style those are based on. The toggle arithmetic between style levels is not
+  worked out, and a style reference that cannot be followed (missing style, `basedOn`
+  loop) is not taken as shown. Source equations, drawings and every other child
+  are left as they are. All other mixes, and single-object paragraphs with native OMML,
+  are retained with `NATIVE_OMML_PRESENT`. Evidence is one real paragraph (two nuclide
+  objects, one source equation, one anchored picture); it is not general support.
 - Nonempty XML, a `<math/>`, nested empty containers, annotations, whitespace,
   or a preview alone cannot establish successful formula conversion.
 - Current patch counters remain technical counters: `unresolved` and skip
