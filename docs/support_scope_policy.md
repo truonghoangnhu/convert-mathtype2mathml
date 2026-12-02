@@ -178,9 +178,24 @@ a known display limitation.
 Known presentation limitations (decision, 2026-11-22). In Word: a labelled ⇌ does
 not stretch under its label; an empty-label MathType template arrow becomes a
 plain short `→` (no substitution of `⟶`, which the MTEF does not contain);
-`S.ABCD` shows a gap after the period; inline fractions and integrals render in
+inline fractions and integrals render in
 text style; Cambria Math replaces Times New Roman. These do not make an occurrence
 `failed`, but they also do not satisfy display acceptance by themselves.
+The 2026-11-22 list also recorded that `S.ABCD` showed a gap after the period in
+Word. That is resolved for the verified solid names.
+[PR #16](https://github.com/truonghoangnhu/convert-mathtype2mathml/pull/16) writes
+the period of a whole-formula solid name (plain single upper-case letters, the
+period as the only operator, three or more letters after it) as an OMML normal-text
+run (`m:nor`); the character and its place are unchanged and Word draws the name
+without the gap. The 2026-12-01 snapshot records Word acceptance, with UI edit,
+save, close and reopen, for the three affected occurrences: `toan022` and `toan090`
+(`S.ABCD`) and `toan027` (`S.ABC`). See
+[the five promoted occurrences](./acceptance/dsmt4-2026-12-01/README.md#the-five-promoted-occurrences).
+Products, numbers, a closing period, primed or styled letters and a name inside a
+larger expression keep the math period, and this result does not extend to other
+exams. In the Writer document LibreOffice Math still draws these names with its own
+letter spacing; that route passed its own check and is not changed by the Word
+result.
 
 Writer route (decision, 2026-11-22). The required Writer acceptance route is the
 normalized MathML imported into LibreOffice Math, as described above. Writer
@@ -192,9 +207,21 @@ still an open defect outside the 265-occurrence subset.
 The 2026-11-23 Writer documents for the four DSMT4 exams embed the prepared MathML
 as LibreOffice Math objects at the source OLE positions and verify every converted
 occurrence in the document and after reopening; in that route labelled and
-empty-label template arrows do not stretch and a bevelled fraction is drawn stacked
-(known limitations). UI editing inside those documents passed for seventeen samples
+empty-label template arrows do not stretch (known limitations), and on that date
+the bevelled fraction `1/V` of `li009` was drawn stacked.
+UI editing inside those documents passed for seventeen samples
 (every structure group, the leading relation included).
+The stacked fraction is resolved for `li009`. Rule S of the adapter, added by PR #16,
+writes a StarMath `wideslash` annotation when the whole formula is one
+`mfrac bevelled="true"` of two plain text tokens, and the Writer document (ODT with
+the LibreOffice Math object embedded from the prepared MathML) draws `1/V` slanted
+as in the source. The 2026-12-01 snapshot records the Writer UI cycle for `li009`:
+edit, save, close, reopen, still slanted and still editable. Bevelled fractions
+outside that shape get no annotation and are not covered by this result, and it
+says nothing about Writer opening or saving the DOCX or about a standalone
+LibreOffice Math session. `li009` also has a separate Word UI cycle of 2026-12-02
+in the same snapshot; it shows editing after reopening on the Word route, whose
+display of this fraction was already accepted.
 
 Start with the chemistry arrow formula, then reconcile every one of the
 265 MathType occurrences across the five original exams. See
@@ -206,6 +233,16 @@ This closes identification and count reconciliation, not semantic or application
 Application acceptance of that subset came later, from the D4 review (2026-11-23/24):
 238 accepted and 27 needs_review. See the final status in
 [the acceptance procedure](./dsmt4_migration_acceptance.md#final-status-2026-11-24).
+That is the historical result of the 2026-11-24 release. The
+[2026-11-30 snapshot](./acceptance/dsmt4-2026-11-30/README.md) recorded 250 accepted
+and 15 needs_review. The current
+[2026-12-01 snapshot](./acceptance/dsmt4-2026-12-01/README.md) covers the same 265
+occurrences: 255 accepted and 10 needs_review, 0 failed and 0 unsupported, with 260
+native OMML conversions and 5 retained OLE objects. The 10 are those 5 retained
+objects and 5 recorded presentation limitations; see
+[the acceptance update](./dsmt4_migration_acceptance.md#acceptance-update-2026-12-01).
+The counts apply to the five original exams only. They do not certify the 32-exam
+corpus or general DSMT4 support, and the 2026-11-24 release and its tag are unchanged.
 
 Counting embedded objects is not patching them. Objects the patcher does not
 walk (content controls, text boxes, other containers, headers, footers, notes)
