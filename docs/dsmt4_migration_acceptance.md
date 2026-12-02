@@ -21,9 +21,13 @@ are kept unchanged below.
 - **Evidence for the five:** each one was checked on Word (DOCX/OMML) and inside a
   Writer document with embedded LibreOffice Math: display against the source, one token
   edited in the formula on a QA copy, save, close, reopen through the UI, still
-  editable, and a package check that only that formula changed. Nine cycles are new
-  (four on Word, five on Writer), all passed. For li009 the Word cycle of 2026-11-23 is
-  carried: its paragraph and equation are identical in markup in the current output.
+  editable, and a package check that only that formula changed. Ten cycles are new
+  (five on Word, five on Writer), all passed. The Word cycle of li009 was added on
+  2026-12-02 on a QA copy used for li009 only: numerator `1` → `2`, saved, closed,
+  reopened, `2/V` still there as a skewed fraction; then `2` → `3` in the reopened
+  document. That second edit was undone and not saved, so the saved copy stays `2/V`.
+  Against the unedited output and a zero-edit Word save of it, only that numerator
+  differs. It replaces the carried 2026-11-23 sample cycle.
   The UI was driven by an agent through macOS on the real application windows; it was
   not a human hand and not a headless run. Steps are listed per occurrence in
   [ui-acceptance.csv](./acceptance/dsmt4-2026-12-01/ui-acceptance.csv).
@@ -36,8 +40,7 @@ are kept unchanged below.
   wrote PR #16 and drove the UI. It is not an independent second review; the owner
   confirms the decision by reviewing the pull request that adds the snapshot.
 - **Not run for the five:** a Writer round trip of the DOCX, a standalone LibreOffice
-  Math UI session, a second edit after reopening for li009 on Word, and a human look at
-  the li001 renders.
+  Math UI session, and a human look at the li001 renders.
 - **Carried decisions:** the Word outputs differ from the 2026-11-30 outputs only in
   three paragraphs of two exams, and there only in the equations of li001, toan022,
   toan027 and toan090. No UI was run again for the other 260.

@@ -27,12 +27,12 @@ All five were fixed by the code merged in [PR #16](https://github.com/truonghoan
 | ID | Source position | What changed with PR #16 | Word (DOCX/OMML) | Writer (ODT with embedded LibreOffice Math) |
 |---|---|---|---|---|
 | `li001` | Li_Nghe_An_L5, paragraph 28, `rId8` | Retained OLE became OMML: the thin space is the base of the raised `o` | UI cycle `0` → `5`, passed (2026-11-30) | UI cycle `"0"` → `"5"`, passed |
-| `li009` | Li_Nghe_An_L5, paragraph 78, `rId28` | Writer draws the bevelled `1/V` slanted | Carried from 2026-11-23; equation and paragraph unchanged | UI cycle `"1"` → `"2"`, passed |
+| `li009` | Li_Nghe_An_L5, paragraph 78, `rId28` | Writer draws the bevelled `1/V` slanted | UI cycle `1` → `2`, then `2` → `3` after reopening, passed (2026-12-02) | UI cycle `"1"` → `"2"`, passed |
 | `toan022` | Toan_TQB_HN_Lx, paragraph 16, `rId50` | Word draws `S.ABCD` without a gap after the period | UI cycle `S.ABCD` → `S.ABCE`, passed | UI cycle `D` → `E` in `Object22`, passed |
 | `toan027` | Toan_TQB_HN_Lx, paragraph 16, `rId60` | Word draws `S.ABC` without a gap after the period | UI cycle `S.ABC` → `T.ABC`, passed | UI cycle `S` → `T` in `Object27`, passed |
 | `toan090` | Toan_TQB_HN_Lx, paragraph 74, `rId187` | Word draws `S.ABCD` without a gap after the period | UI cycle `S.ABCD` → `S.ABCE`, passed | UI cycle `D` → `E` in `Object90`, passed |
 
-A UI cycle is: the display compared with the source, one token edited inside the formula on a QA copy, the copy saved, closed and reopened through the application UI, the change still there, the formula still editable, and a package check that only that formula changed. Nine cycles are new for this decision (four on Word, five on Writer). The per-step results are in [ui-acceptance.csv](ui-acceptance.csv).
+A UI cycle is: the display compared with the source, one token edited inside the formula on a QA copy, the copy saved, closed and reopened through the application UI, the change still there, the formula still editable, and a package check that only that formula changed. Ten cycles are new for this decision (five on Word, five on Writer). The Word cycle of `li009` was added on 2026-12-02, after the snapshot was first recorded; it changes no count and no decision. The per-step results are in [ui-acceptance.csv](ui-acceptance.csv).
 
 How the UI was driven: an agent operated the real Word and Writer windows through macOS (key presses, menu actions, a mouse double-click into the LibreOffice Math editor, a reviewed screenshot at every stage). It was not a human hand and not a headless run.
 
@@ -50,7 +50,7 @@ The formula stays on the same line of the same paragraph, nothing overlaps and n
 ### Notes that go with the decision
 
 - The ledger keeps the formula of the **unedited** Word output. The edited tokens exist only in the QA copies.
-- `li009` on Word rests on the 2026-11-23 sample cycle (one character typed in the fraction, saved, closed, reopened). Paragraph 78 and the equation are identical in markup in the output of that date and in the current output. That cycle did not try a second edit after reopening; `ui-acceptance.csv` records that step as `not_run`.
+- `li009` on Word has its own cycle, run on 2026-12-02 (Word 16.115.2) on a QA copy used for this occurrence only, copied from the unedited output. The numerator was changed `1` → `2`, the copy saved, closed and reopened: `2/V` was still there, still a skewed fraction in the same place. In the reopened document the numerator was changed again, `2` → `3`, which is the proof that the formula is still editable. That second edit was undone and the document closed without saving, so the saved QA copy stays `2/V`; it is not a second save and reopen. The package check compares the QA copy with the unedited output and with a copy of the same output that Word saved without an edit: the only content difference is the numerator of `li009`; `li004` and `li008` are not edited. This replaces the 2026-11-23 sample cycle as evidence: that cycle used a copy shared with the `li004` and `li008` samples and did not try a second edit after reopening.
 - `word_resave_xml` is `pass` for the five: Word saved the unedited outputs through its scripting dictionary on 2026-11-30 and all five equations kept their markup. That is a zero-edit save, not a UI step, and is separate from the edit cycles.
 - When Word saves, it writes the hair space of `li001` without `xml:space="preserve"`. The character is not XML white space and is kept.
 - In Writer the three solid names are drawn with LibreOffice Math's letter spacing (`S . A B C D`), as they were in the 2026-11-24 document check. That check already passed them; this snapshot adds the edit cycle.

@@ -31,6 +31,13 @@
     "to": "accepted / omml",
     "decision": "Recorded on 2026-12-01 by the agent that the owner tasked with checking the evidence and recording the snapshot if all five passed. The same agent wrote PR #16 and drove the UI cycles, so this is not an independent second reviewer. The owner confirms or rejects the decision by reviewing the pull request that adds this snapshot."
   },
+  "evidence_added_after_first_record": [
+    {
+      "date": "2026-12-02",
+      "what": "Word UI cycle for li009 on a QA copy of its own, with a second edit after reopening; it replaces the carried 2026-11-23 sample cycle (ui_evidence.word.li009)",
+      "effect": "no count, ledger row or decision changes; ui-acceptance.csv records word_editable_after_reopen as pass for li009"
+    }
+  ],
   "li001_display_tolerance": {
     "conclusion": "within tolerance on Word and on Writer",
     "decided_by": "the agent, applying the criteria the owner gave for this check: the differences only affect letter spacing, every character keeps its role, the context is unchanged, nothing is lost, nothing overlaps and nothing passes the margin. The policy sets no point threshold for spacing inside a formula and none is introduced here. The owner had not looked at the images when this was recorded.",
@@ -169,16 +176,36 @@
         "edit": "S.ABCD -> S.ABCE"
       },
       "li009": {
-        "kind": "carried",
-        "date": "2026-11-23",
-        "base_sha256": "4cdea8ca6510e22c97b62cb9269e955c0f362ad1f97609cde02369e7fdbfd698",
-        "qa_copy_sha256": "325185d9090edcf6bc8b0775e4efa0e48146f40763e80a1027dfcbc427836c95",
-        "edit": "q typed in the fraction",
-        "applies_because": "paragraph 78 and the li009 equation are identical in markup in the 2026-11-22 output, the 2026-11-30 output and the 2026-12-01 output",
-        "not_run": "a second edit after reopening"
+        "kind": "new",
+        "date": "2026-12-02",
+        "word_version": "16.115.2 (build 16.115.26112215)",
+        "target": "Li_Nghe_An_L5, paragraph 78, source OLE rId28, the only equation of the paragraph: m:f with m:type skw, numerator 1, denominator V, inline between the body text 'thực nghiệm (' and ', p) thu được'",
+        "base": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output/Li_Nghe_An_L5-omml.docx",
+        "base_sha256": "f75983138ebb1b602dfb170013590a6bba276488c582e0b1ac9f292650bde2cb",
+        "base_note": "unedited output of the JAR above; identical in all 57 ZIP parts (name and uncompressed bytes) to the Word output listed under files; the whole-file hashes differ only through ZIP entry time stamps of two runs",
+        "qa_copy": "used for li009 only, copied from the base; the base itself was not opened in Word",
+        "qa_copy_sha256": "2bbcc0b80905f190b00beb7fc4745463fbedba1b96787ea18a77b11a76ee092d",
+        "edit": "1/V -> 2/V",
+        "save_close_reopen": "Cmd+S, close, file hash taken, reopened through File > Open Recent, path checked; 2/V shown, still a skewed fraction in the same place of paragraph 78",
+        "edit_after_reopening": "2/V -> 3/V, typed over the selected numerator in the reopened document",
+        "edit_after_reopening_discarded": "one undo (2/V shown again), closed without saving; the file hash after closing equals the hash of the 2/V save. It is not a second save and reopen.",
+        "zero_edit_control_sha256": "afda37ac4887d2cead4147ef230fabbe20c9f5b514c044083b634eea2d0afad2",
+        "package_check": "QA copy against the base and against a copy of the same base that Word saved without an edit. Control to QA copy, node by node: the only difference inside any equation is the numerator text of li009 (1 -> 2); outside equations only identifiers Word renews on a save differ (revision id, anchor id and ObjectID of the 5 retained OLE objects, text id of paragraph 78). m:type skw, the denominator, the other 15 equations (li004 and li008 included), body text, order, drawings and the 5 retained OLE objects are unchanged.",
+        "package_check_report": "out/dsmt4-pr17-li009-word-followup-20261202/word-package-check.json",
+        "package_check_report_sha256": "3b91c61e961419c91cb1973f889be95f9d6fd1d853f1002fe3a0d8751da0b14b",
+        "report": "out/dsmt4-pr17-li009-word-followup-20261202/report.md",
+        "report_sha256": "87a09fb864e308cd926a6b0fa33b00dafcb8c91de0be8d8805c73f5b2a436834",
+        "superseded_evidence": {
+          "kind": "carried",
+          "date": "2026-11-23",
+          "base_sha256": "4cdea8ca6510e22c97b62cb9269e955c0f362ad1f97609cde02369e7fdbfd698",
+          "qa_copy_sha256": "325185d9090edcf6bc8b0775e4efa0e48146f40763e80a1027dfcbc427836c95",
+          "edit": "q typed in the fraction",
+          "note": "sample cycle on a QA copy shared with the li004 and li008 samples; it did not try a second edit after reopening. Kept as history; it is no longer the evidence for li009."
+        }
       }
     },
-    "word_package_checks": "each new QA copy: only the target equation changed; the other equations are identical or differ only by the characters Word rewrites on any save (minus, prime, real-number symbol; see the acceptance document); body text and retained objects unchanged",
+    "word_package_checks": "each new QA copy: only the target equation changed; the other equations are identical or differ only by the characters Word rewrites on any save (minus, prime, real-number symbol; see the acceptance document); body text and retained objects unchanged. The li009 copy (2026-12-02) holds no other test edit and was also compared with a zero-edit Word save of the same base",
     "word_zero_edit_save": {
       "date": "2026-11-30",
       "how": "Word saved the unedited outputs of both exams through its scripting dictionary; not a UI step",
@@ -247,7 +274,6 @@
     "writer_route": "ODT whose formulas are embedded LibreOffice Math objects built from the MathML sidecar with the adapter of this baseline. This is neither a Writer round trip of the DOCX nor a standalone LibreOffice Math UI session; the ledger columns writer_docx and lo_math_ui_isolated are not changed by it.",
     "not_run": [
       "a human looking at the li001 images",
-      "li009 on Word: a second edit after reopening (carried 2026-11-23 cycle)",
       "Writer round trip of the DOCX (writer_docx)",
       "standalone LibreOffice Math UI session (lo_math_ui_isolated)",
       "hand-driven UI"
