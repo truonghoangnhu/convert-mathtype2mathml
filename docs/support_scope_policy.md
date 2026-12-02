@@ -192,10 +192,10 @@ save, close and reopen, for the three affected occurrences: `toan022` and `toan0
 (`S.ABCD`) and `toan027` (`S.ABC`). See
 [the five promoted occurrences](./acceptance/dsmt4-2026-12-01/README.md#the-five-promoted-occurrences).
 Products, numbers, a closing period, primed or styled letters and a name inside a
-larger expression keep the math period, and this result does not extend to other
-exams. In the Writer document LibreOffice Math still draws these names with its own
-letter spacing; that route passed its own check and is not changed by the Word
-result.
+larger expression keep the math period. Word acceptance here covers only the
+three verified occurrences. In the Writer document LibreOffice Math still draws
+these names with its own letter spacing; that route passed its own check and is
+not changed by the Word result.
 
 Writer route (decision, 2026-11-22). The required Writer acceptance route is the
 normalized MathML imported into LibreOffice Math, as described above. Writer
