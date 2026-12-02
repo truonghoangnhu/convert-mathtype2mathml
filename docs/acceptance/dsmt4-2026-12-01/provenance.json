@@ -179,7 +179,7 @@
         "kind": "new",
         "date": "2026-12-02",
         "word_version": "16.115.2 (build 16.115.26112215)",
-        "target": "Li_Nghe_An_L5, paragraph 78, source OLE rId28, the only equation of the paragraph: m:f with m:type skw, numerator 1, denominator V, inline between the body text 'thực nghiệm (' and ', p) thu được'",
+        "target": "Li_Nghe_An_L5, paragraph 78, source OLE rId28, the only equation of the paragraph: m:f with m:type skw, numerator 1, denominator V, inline in running text. Identified by paragraph and order, not by its text",
         "base": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output/Li_Nghe_An_L5-omml.docx",
         "base_sha256": "f75983138ebb1b602dfb170013590a6bba276488c582e0b1ac9f292650bde2cb",
         "base_note": "unedited output of the JAR above; identical in all 57 ZIP parts (name and uncompressed bytes) to the Word output listed under files; the whole-file hashes differ only through ZIP entry time stamps of two runs",
