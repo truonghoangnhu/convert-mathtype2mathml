@@ -3,6 +3,52 @@
 DSMT4 migration is active; verified decoding scope remains evidence-based.
 This procedure implements [the support policy](./support_scope_policy.md).
 
+## Acceptance update (2026-12-01)
+
+The [2026-12-01 snapshot](./acceptance/dsmt4-2026-12-01/README.md) covers the same 265
+occurrences. Five move from `needs_review` to `accepted`; the other 260 decisions are
+carried forward from the 2026-11-30 snapshot. The 2026-11-30 and 2026-11-24 snapshots
+are kept unchanged below.
+
+- **accepted 255** (Hóa 95, Toán 115, TN 32, Lý 13), **needs_review 10**, failed 0,
+  unsupported 0. The 10 are 5 retained OLE objects (li002, li003, li010, li011, li012)
+  and 5 recorded presentation limitations (hoa037, hoa042, hoa066, hoa067, hoa086).
+- **Promoted:** li001, li009, toan022, toan027 and toan090, all fixed by PR #16.
+  li001 was a retained OLE object and is now OMML (the thin space is the base of the
+  raised `o`). li009 is drawn as a slanted fraction in the Writer document. The three
+  solid names (`S.ABCD`, `S.ABC`) no longer show a gap after the period in Word.
+- **Output:** 260 occurrences are native OMML and 5 keep the source OLE.
+- **Evidence for the five:** each one was checked on Word (DOCX/OMML) and inside a
+  Writer document with embedded LibreOffice Math: display against the source, one token
+  edited in the formula on a QA copy, save, close, reopen through the UI, still
+  editable, and a package check that only that formula changed. Ten cycles are new
+  (five on Word, five on Writer), all passed. The Word cycle of li009 was added on
+  2026-12-02 on a QA copy used for li009 only: numerator `1` → `2`, saved, closed,
+  reopened, `2/V` still there as a skewed fraction; then `2` → `3` in the reopened
+  document. That second edit was undone and not saved, so the saved copy stays `2/V`.
+  Against the unedited output and a zero-edit Word save of it, only that numerator
+  differs. It replaces the carried 2026-11-23 sample cycle.
+  The UI was driven by an agent through macOS on the real application windows; it was
+  not a human hand and not a headless run. Steps are listed per occurrence in
+  [ui-acceptance.csv](./acceptance/dsmt4-2026-12-01/ui-acceptance.csv).
+- **li001 display:** in Word the gap between `0` and `o` is narrower than the source
+  (1.86 pt against 3.24 pt between the glyphs) and the thin space before `?` is dropped.
+  Both were judged within tolerance: every character keeps its role, the formula reads
+  as in the source, nothing overlaps or leaves its line. No point threshold is added to
+  the policy. The reasoning is in the snapshot README.
+- **Who decided:** the agent the owner tasked with checking the evidence, which also
+  wrote PR #16 and drove the UI. It is not an independent second review; the owner
+  confirms the decision by reviewing the pull request that adds the snapshot.
+- **Not run for the five:** a Writer round trip of the DOCX, a standalone LibreOffice
+  Math UI session, and a human look at the li001 renders.
+- **Carried decisions:** the Word outputs differ from the 2026-11-30 outputs only in
+  three paragraphs of two exams, and there only in the equations of li001, toan022,
+  toan027 and toan090. No UI was run again for the other 260.
+
+Scope is unchanged: acceptance covers these 265 occurrences only. Ten further
+solid-name equations changed by PR #16 in other exams of the 32-exam corpus are
+outside it.
+
 ## Acceptance update (2026-11-30)
 
 The [2026-11-30 snapshot](./acceptance/dsmt4-2026-11-30/README.md) covers the same 265

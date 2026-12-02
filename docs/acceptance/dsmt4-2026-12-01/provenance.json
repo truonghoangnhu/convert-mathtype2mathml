@@ -1,0 +1,316 @@
+{
+  "snapshot_date": "2026-12-01",
+  "scope": "the same 265 identified MathType occurrences in five original exams; 255 accepted, 5 retained OLE, 5 presentation limitations",
+  "parent_snapshot": {
+    "path": "docs/acceptance/dsmt4-2026-11-30",
+    "result": "250 accepted, 15 needs_review",
+    "sha256sums_sha256": "8e7c464c3bee18860d0953218b6e85b9a3c0698539b28f72b235313c305bdc9c",
+    "note": "kept unchanged"
+  },
+  "historical_snapshot": {
+    "path": "docs/acceptance/dsmt4-2026-11-24",
+    "result": "238 accepted, 27 needs_review",
+    "sha256sums_sha256": "c55ade12376ba5031fcfa5991848573c27e0acebd52cd68ef3a2ee97b9d574b6",
+    "note": "kept unchanged as the record of the 2026-11-24 release"
+  },
+  "promoted": {
+    "ids": [
+      "li001",
+      "li009",
+      "toan022",
+      "toan027",
+      "toan090"
+    ],
+    "from": {
+      "li001": "needs_review / retained_ole",
+      "li009": "needs_review / omml",
+      "toan022": "needs_review / omml",
+      "toan027": "needs_review / omml",
+      "toan090": "needs_review / omml"
+    },
+    "to": "accepted / omml",
+    "decision": "Recorded on 2026-12-01 by the agent that the owner tasked with checking the evidence and recording the snapshot if all five passed. The same agent wrote PR #16 and drove the UI cycles, so this is not an independent second reviewer. The owner confirms or rejects the decision by reviewing the pull request that adds this snapshot."
+  },
+  "evidence_added_after_first_record": [
+    {
+      "date": "2026-12-02",
+      "what": "Word UI cycle for li009 on a QA copy of its own, with a second edit after reopening; it replaces the carried 2026-11-23 sample cycle (ui_evidence.word.li009)",
+      "effect": "no count, ledger row or decision changes; ui-acceptance.csv records word_editable_after_reopen as pass for li009"
+    }
+  ],
+  "li001_display_tolerance": {
+    "conclusion": "within tolerance on Word and on Writer",
+    "decided_by": "the agent, applying the criteria the owner gave for this check: the differences only affect letter spacing, every character keeps its role, the context is unchanged, nothing is lost, nothing overlaps and nothing passes the margin. The policy sets no point threshold for spacing inside a formula and none is introduced here. The owner had not looked at the images when this was recorded.",
+    "difference_1": "Word: ink gap between 0 and the raised o is 1.86 pt; the source preview draws 3.24 pt (text-layer boxes: 0.66 pt against 2.52 pt). The o stays a separate raised glyph between 0 and C, 1.74 pt from C; the reading is 0 degrees C as in the source. Writer: 3.48 pt.",
+    "difference_2": "Word: the thin space before ? is dropped (every mspace below 0.12em is, as in the accepted li004 to li007 before their closing period); ink gap C-? 1.14 pt against 2.22 pt. The question mark is clear and is the last glyph of the paragraph. Writer: 2.46 pt.",
+    "layout": "same paragraph, same line, neighbouring lines unchanged; right edge of the formula 262.6 pt (Word) and 267.1 pt (Writer) against 268.0 pt in the source on a 595 pt page",
+    "method": "PDF page rasterised at 1200 dpi, connected ink regions of the line, ink-to-ink gaps in points; the same script for the source, the Word output and the Writer document",
+    "local_record": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/li001-display-tolerance.md",
+    "local_record_sha256": "588a8e9de5fb5240d433160ef522e6f10bf18559ea29e46a5d58b202852da426"
+  },
+  "carried_forward": {
+    "rows": 260,
+    "carried_forward_from": "docs/acceptance/dsmt4-2026-11-30/ledger.csv",
+    "basis": "The Word output of the five exams differs from the parent output only in word/document.xml: paragraph 28 of Li_Nghe_An_L5 and paragraphs 16 and 74 of Toan_TQB_HN_Lx. In those paragraphs only the equations of li001, toan022, toan027 and toan090 differ; the 17 other ledger rows of paragraphs 16 and 74 are identical in markup. li009 is in an unchanged paragraph; its change is on the Writer route. TN-THPT-2026, Hoa_Ha_Noi_L1 and Thi_Thu_TN_CN are identical to the parent output in every ZIP part.",
+    "comparison_report": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/five-exam-carry.json",
+    "comparison_report_sha256": "61a8f4c4d6a8cf7412138780580c86abbae45c6ed59ad1ed1500448cb51030a9",
+    "writer_route": "Prepared LibreOffice MathML is byte-identical to the 2026-11-23 documents for all 115 occurrences of Toan_TQB_HN_Lx; over the 32-exam corpus the adapter change of PR #16 alters 3 of 2,616 prepared files (li001, li009, li011; li011 stays a retained object).",
+    "note": "No UI was run again for these rows; their decisions and evidence are those of the parent snapshot."
+  },
+  "code": {
+    "pull_request": "https://github.com/truonghoangnhu/convert-mathtype2mathml/pull/16",
+    "reviewed_head": "eceec16fcc14c4b622c5ae2a235ffaec20324361",
+    "merge_commit": "8e5cb78baeeb3e74f65a8c64030d5d49002df497",
+    "tree_note": "the merge commit and the reviewed head have the same tree",
+    "ci_run_on_merge_commit": "https://github.com/truonghoangnhu/convert-mathtype2mathml/actions/runs/46493354281",
+    "baseline_of_this_snapshot": "8e5cb78baeeb3e74f65a8c64030d5d49002df497",
+    "output_jar": {
+      "path": "work/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-8e5cb78.jar",
+      "sha256": "29666978ada6deb26fab6223f72c9dedced2e1a9ed4c9eddaecab67928857c95",
+      "built_from": "git archive of 8e5cb78 in a clean directory, mvn -q -o package, 175 tests, 0 failures",
+      "note": "The Word outputs listed under files were produced by this JAR on 2026-12-01."
+    },
+    "qa_jars": {
+      "note": "The UI cycles started from outputs of two JARs built from the working tree before the commit: the candidate of 2026-11-30 (before the 0.08em bound; li001 Word cycle) and the bounded candidate of 2026-12-01 (sha256 e2c13f70ac544dd3cc1ccb92965301877924c217d8b3f5bfd29eb15593a52ec6; three Word cycles). Their Li_Nghe_An_L5 and Toan_TQB_HN_Lx outputs are identical to the outputs of the JAR above in every ZIP part (name and uncompressed bytes). Whole-file hashes of JARs and DOCX packages differ because of packaging.",
+      "comparison_report": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/evidence-chain.json",
+      "comparison_report_sha256": "1110154e4443d975b9f4917b096c55424e803efd5f4a507c3519583f0dc4c59a"
+    }
+  },
+  "files": [
+    {
+      "exam": "Li_Nghe_An_L5",
+      "source": "in/Li_Nghe_An_L5.docx",
+      "source_sha256": "8c10388aab89850396946c1a5db9f1ff5094a0954aca617be433deab44f3f40e",
+      "word_output": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output-five/Li_Nghe_An_L5-omml.docx",
+      "word_output_sha256": "6f6d059b92ee2dd0a3479882253b5a55ae7828d420a521d51c2beb8441c3568f",
+      "ledger_rows": 18,
+      "parent_word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Li_Nghe_An_L5-omml.docx",
+      "parent_word_output_sha256": "87c9fb56eaf5ce726d32fd3d51f66e47efb1add3997f79c21ed43fc45a6b8c09",
+      "same_zip_parts_as_parent_output": false,
+      "changed_paragraphs_of_word_document_xml": [
+        28
+      ]
+    },
+    {
+      "exam": "Thi_Thu_TN_CN",
+      "source": "in/Thi_Thu_TN_CN.docx",
+      "source_sha256": "e97ba7550a8aaf56cd68e6242b9a2d4dce5d67c2c1547c18565f22c88aa37471",
+      "word_output": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output-five/Thi_Thu_TN_CN-omml.docx",
+      "word_output_sha256": "e97ba7550a8aaf56cd68e6242b9a2d4dce5d67c2c1547c18565f22c88aa37471",
+      "ledger_rows": 0,
+      "parent_word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Thi_Thu_TN_CN-omml.docx",
+      "parent_word_output_sha256": "e97ba7550a8aaf56cd68e6242b9a2d4dce5d67c2c1547c18565f22c88aa37471",
+      "same_zip_parts_as_parent_output": true,
+      "changed_paragraphs_of_word_document_xml": []
+    },
+    {
+      "exam": "Toan_TQB_HN_Lx",
+      "source": "in/Toan_TQB_HN_Lx.docx",
+      "source_sha256": "bc477d2dd60f1bb9d58d3b438adf2be26145bdf122ae8666027b38d4ca5a1361",
+      "word_output": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output-five/Toan_TQB_HN_Lx-omml.docx",
+      "word_output_sha256": "c74c1d4153268c876d8707fa02e9771a5765f1a7c51cdc41ae5f209882b18f9a",
+      "ledger_rows": 115,
+      "parent_word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Toan_TQB_HN_Lx-omml.docx",
+      "parent_word_output_sha256": "e5b939fb03883d396c7706b98fedee116b394d7bccb0970be5d86f68841af8c1",
+      "same_zip_parts_as_parent_output": false,
+      "changed_paragraphs_of_word_document_xml": [
+        16,
+        74
+      ]
+    },
+    {
+      "exam": "TN-THPT-2026",
+      "source": "in/TN-THPT-2026.docx",
+      "source_sha256": "195bc2ee27740c1cb22ecb9721f9ac468dc425de57b61f2c5cf9cf0d2ab7eff5",
+      "word_output": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output-five/TN-THPT-2026-omml.docx",
+      "word_output_sha256": "9c1b65b50cb77f06e2d3cd2dde1ec6a05fab34402e53ac08d95ffe25b44148ed",
+      "ledger_rows": 32,
+      "parent_word_output": "out/dsmt4-closeout-pr-20261130/after/patched/TN-THPT-2026-omml.docx",
+      "parent_word_output_sha256": "341de01f3cb72b88849ae868256818c3683aa01004e163a536bd5eda4690a39b",
+      "same_zip_parts_as_parent_output": true,
+      "changed_paragraphs_of_word_document_xml": []
+    },
+    {
+      "exam": "Hoa_Ha_Noi_L1",
+      "source": "in/Hoa_Ha_Noi_L1.docx",
+      "source_sha256": "cc54193ced785512df2f9e2e416a2a8ccaaf9eaf3ddb8148910d60e6ec472a4e",
+      "word_output": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output-five/Hoa_Ha_Noi_L1-omml.docx",
+      "word_output_sha256": "92d8c7332aa64c77ec151202e536e30bc97e1a784cc2d933a6fd66a56553e433",
+      "ledger_rows": 100,
+      "parent_word_output": "out/dsmt4-closeout-pr-20261130/after/patched/Hoa_Ha_Noi_L1-omml.docx",
+      "parent_word_output_sha256": "af23b270669022f0d7ab3a351bed17ac8915d8cd490be6df420e557a9d851d91",
+      "same_zip_parts_as_parent_output": true,
+      "changed_paragraphs_of_word_document_xml": []
+    }
+  ],
+  "hash_scope": "source_sha256 and word_output_sha256 are hashes of the whole files. Comparisons between outputs are by ZIP part name and uncompressed bytes.",
+  "outside_scope": "Ten further solid-name equations in other mathematics exams of the 32-exam corpus changed in the same way (normal-text period); they are outside the 265 and are not counted.",
+  "ui_evidence": {
+    "word": {
+      "li001": {
+        "kind": "new",
+        "date": "2026-11-30",
+        "base_sha256": "0d487032f4784f3381da194a5d03eb758c6d15eda9c9eaf24f4ce8ccab876237",
+        "qa_copy_sha256": "87d0f968bc98e27c1b69478bf43a591e47f7dd9ce1d21e7988afc53e3cc75236",
+        "edit": "0 -> 5"
+      },
+      "toan022": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "base_sha256": "cdbf1a578065b0ac1d08ddc0f935f0c7c473affcb824d035adeae46532853f11",
+        "qa_copy_sha256": "a6264e210571b0e6597b634df486de3a5e51f075361a9e2db4c33608956a5b3b",
+        "edit": "S.ABCD -> S.ABCE"
+      },
+      "toan027": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "base_sha256": "cdbf1a578065b0ac1d08ddc0f935f0c7c473affcb824d035adeae46532853f11",
+        "qa_copy_sha256": "ab05bc1d642834118c05b15357d035e443ed2ba595c96b1964ba7b797ca4c51d",
+        "edit": "S.ABC -> T.ABC"
+      },
+      "toan090": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "base_sha256": "cdbf1a578065b0ac1d08ddc0f935f0c7c473affcb824d035adeae46532853f11",
+        "qa_copy_sha256": "5f6b811c550364b8b25e1b1e3f2f368a227bd7be2f2f3fb3f1a5acb8089a46ed",
+        "edit": "S.ABCD -> S.ABCE"
+      },
+      "li009": {
+        "kind": "new",
+        "date": "2026-12-02",
+        "word_version": "16.115.2 (build 16.115.26112215)",
+        "target": "Li_Nghe_An_L5, paragraph 78, source OLE rId28, the only equation of the paragraph: m:f with m:type skw, numerator 1, denominator V, inline in running text. Identified by paragraph and order, not by its text",
+        "base": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/baseline-output/Li_Nghe_An_L5-omml.docx",
+        "base_sha256": "f75983138ebb1b602dfb170013590a6bba276488c582e0b1ac9f292650bde2cb",
+        "base_note": "unedited output of the JAR above; identical in all 57 ZIP parts (name and uncompressed bytes) to the Word output listed under files; the whole-file hashes differ only through ZIP entry time stamps of two runs",
+        "qa_copy": "used for li009 only, copied from the base; the base itself was not opened in Word",
+        "qa_copy_sha256": "2bbcc0b80905f190b00beb7fc4745463fbedba1b96787ea18a77b11a76ee092d",
+        "edit": "1/V -> 2/V",
+        "save_close_reopen": "Cmd+S, close, file hash taken, reopened through File > Open Recent, path checked; 2/V shown, still a skewed fraction in the same place of paragraph 78",
+        "edit_after_reopening": "2/V -> 3/V, typed over the selected numerator in the reopened document",
+        "edit_after_reopening_discarded": "one undo (2/V shown again), closed without saving; the file hash after closing equals the hash of the 2/V save. It is not a second save and reopen.",
+        "zero_edit_control_sha256": "afda37ac4887d2cead4147ef230fabbe20c9f5b514c044083b634eea2d0afad2",
+        "package_check": "QA copy against the base and against a copy of the same base that Word saved without an edit. Control to QA copy, node by node: the only difference inside any equation is the numerator text of li009 (1 -> 2); outside equations only identifiers Word renews on a save differ (revision id, anchor id and ObjectID of the 5 retained OLE objects, text id of paragraph 78). m:type skw, the denominator, the other 15 equations (li004 and li008 included), body text, order, drawings and the 5 retained OLE objects are unchanged.",
+        "package_check_report": "out/dsmt4-pr17-li009-word-followup-20261202/word-package-check.json",
+        "package_check_report_sha256": "3b91c61e961419c91cb1973f889be95f9d6fd1d853f1002fe3a0d8751da0b14b",
+        "report": "out/dsmt4-pr17-li009-word-followup-20261202/report.md",
+        "report_sha256": "87a09fb864e308cd926a6b0fa33b00dafcb8c91de0be8d8805c73f5b2a436834",
+        "superseded_evidence": {
+          "kind": "carried",
+          "date": "2026-11-23",
+          "base_sha256": "4cdea8ca6510e22c97b62cb9269e955c0f362ad1f97609cde02369e7fdbfd698",
+          "qa_copy_sha256": "325185d9090edcf6bc8b0775e4efa0e48146f40763e80a1027dfcbc427836c95",
+          "edit": "q typed in the fraction",
+          "note": "sample cycle on a QA copy shared with the li004 and li008 samples; it did not try a second edit after reopening. Kept as history; it is no longer the evidence for li009."
+        }
+      }
+    },
+    "word_package_checks": "each new QA copy: only the target equation changed; the other equations are identical or differ only by the characters Word rewrites on any save (minus, prime, real-number symbol; see the acceptance document); body text and retained objects unchanged. The li009 copy (2026-12-02) holds no other test edit and was also compared with a zero-edit Word save of the same base",
+    "word_zero_edit_save": {
+      "date": "2026-11-30",
+      "how": "Word saved the unedited outputs of both exams through its scripting dictionary; not a UI step",
+      "result": "all five targets keep their markup signature",
+      "report": "out/dsmt4-pr16-writer-three-li001-tolerance-20261201/word-zero-edit-resave.json",
+      "report_sha256": "5967ac31c9cc6a8d3bea6ca4cc02ff4975826ac718b444ee34977a55d824c86f"
+    },
+    "writer": {
+      "li001": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "object": "Object1",
+        "base_odt_sha256": "c3a75ae556cec5497336d8ecc32ade79e7ddcddc2945573fea2f37c38606bbb2",
+        "qa_copy_sha256": "577457c778ab987406ebcba888f54ef4cbe8daf6ded5f940e86f26d8376722c7",
+        "edit": "{ \"0\" ` ^ \"o\" \"C\" \"?\" } -> { \"5\" ` ^ \"o\" \"C\" \"?\" }"
+      },
+      "li009": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "object": "Object10",
+        "base_odt_sha256": "c3a75ae556cec5497336d8ecc32ade79e7ddcddc2945573fea2f37c38606bbb2",
+        "qa_copy_sha256": "85041ff41b6170fc47e97434aee8377dbdbc0dae670b6dea4489fa224689cb94",
+        "edit": "{ \"1\" wideslash \"V\" } -> { \"2\" wideslash \"V\" }"
+      },
+      "toan022": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "object": "Object22",
+        "base_odt_sha256": "5f2cbbfd60f0a25f449827434490a2885f5f5b63230ef9bc364d52c145b34372",
+        "qa_copy_sha256": "efd9c7946077515407d2727d3dd58dda39d5d7003d4cdd1322a744f6acfac3f9",
+        "edit": "{ S . A B C D } -> { S . A B C E }"
+      },
+      "toan027": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "object": "Object27",
+        "base_odt_sha256": "5f2cbbfd60f0a25f449827434490a2885f5f5b63230ef9bc364d52c145b34372",
+        "qa_copy_sha256": "7c7969d2153d67068648aa992d3e7b52cc98388154dfad2481e18ec984387005",
+        "edit": "{ S . A B C } -> { T . A B C }"
+      },
+      "toan090": {
+        "kind": "new",
+        "date": "2026-12-01",
+        "object": "Object90",
+        "base_odt_sha256": "5f2cbbfd60f0a25f449827434490a2885f5f5b63230ef9bc364d52c145b34372",
+        "qa_copy_sha256": "e3f6e3eca043cc6c7d51c8ccdf8bfbb99a58ceced557cd8854bd8c0a625d15d9",
+        "edit": "{ S . A B C D } -> { S . A B C E }"
+      }
+    },
+    "writer_base_documents": {
+      "Li_Nghe_An_L5": "ODT built on 2026-11-30 from the 2026-11-23 base with the adapter bytes of PR #16; 16 Math objects and 5 retained OLE frames",
+      "Toan_TQB_HN_Lx": "the 2026-11-23 Writer document (115 Math objects); its prepared MathML is byte-identical to what the adapter of this baseline produces"
+    },
+    "writer_package_checks": "each QA copy: only the target Math object changed, same frame order, names and as-char anchors, all paragraph text unchanged",
+    "writer_standalone_import": {
+      "date": "2026-12-01",
+      "how": "headless load of each prepared MathML as a LibreOffice Math document",
+      "result": "5/5 equal to the Commands in the document"
+    },
+    "method": "Real application UI driven by an agent through macOS on the real Word and Writer windows, a window screenshot at every stage that was looked at. Not a human hand, not a headless run, no content replaced through an API.",
+    "applications": {
+      "word": "16.115.1",
+      "libreoffice": "26.8.0.3"
+    },
+    "word_route": "DOCX with the OMML written by the converter. The canonical Word output is the unedited file listed under files; each QA copy differs from it by one test token and is not an output.",
+    "writer_route": "ODT whose formulas are embedded LibreOffice Math objects built from the MathML sidecar with the adapter of this baseline. This is neither a Writer round trip of the DOCX nor a standalone LibreOffice Math UI session; the ledger columns writer_docx and lo_math_ui_isolated are not changed by it.",
+    "not_run": [
+      "a human looking at the li001 images",
+      "Writer round trip of the DOCX (writer_docx)",
+      "standalone LibreOffice Math UI session (lo_math_ui_isolated)",
+      "hand-driven UI"
+    ]
+  },
+  "writer_adapter": {
+    "path": "scripts/transpect/prepare_libreoffice_mathml.py",
+    "sha256": "817b213416442c606d24391eabb20c1e04aab509e862161ddfd4765a71ef3589",
+    "state": "unchanged, identical to the merge commit of PR #16"
+  },
+  "historical_from_parent": {
+    "converter_commit_of_parent_outputs": "12ed317",
+    "production_baseline_of_parent": "out/dsmt4-a7-integration-20261122/corpus/",
+    "external_runtime": {
+      "repository": "https://github.com/transpect/calabash-frontend.git",
+      "commit": "a4cf3ae17cf117100447744e285b92fce9e3699d",
+      "submodules": [
+        "7b243403201dd5fdcc740361760f727c080263bc distro (heads/master)",
+        " 14d28d6a0f1093e7e548fcbd8a30b977994c4145 extensions/transpect/image-props-extension (heads/master)",
+        " 2a8a110f2f76fc2ff45082843b0f7941b1e43d18 extensions/transpect/image-transform-extension (heads/master)",
+        " f57c9429f882bcc510fd5dad7465aada4938f7d6 extensions/transpect/mathtype-extension (f57c942)",
+        " 6bd746055356c822fc00c646511e4dff9af1a454 extensions/transpect/rng-extension (heads/master)",
+        " c2e0fa8f0e6516cfdfad5a6eadb72814672c4daf extensions/transpect/svn-extension (heads/master)",
+        " d867e2eea5d79b77f35f084dfe56a2b9f08c3096 extensions/transpect/unzip-extension (heads/master)"
+      ],
+      "jar_files": [
+        {
+          "path": "distro/xmlcalabash-1.4.1-100.jar",
+          "sha256": "8229e5d000996f3828f6854a5a7b2fb7d64755780f02cbc4cdc2b74fecedb808"
+        },
+        {
+          "path": "distro/lib/Saxon-HE-10.8.jar",
+          "sha256": "2b91447ca85707f779e3ae4a7986158c308cf4f313cf05a98b320ced8a56fc54"
+        }
+      ]
+    },
+    "note": "The MathML sidecars used by both snapshots were produced by this external runtime; it was not run again for this snapshot."
+  },
+  "local_application_evidence": "Original exams, converted documents, QA copies, screenshots and journals are local artifacts identified by the hashes above; none of them is part of this repository snapshot."
+}
