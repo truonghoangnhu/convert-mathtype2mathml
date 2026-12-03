@@ -3,6 +3,65 @@
 DSMT4 migration is active; verified decoding scope remains evidence-based.
 This procedure implements [the support policy](./support_scope_policy.md).
 
+## QA follow-up for empty-label arrows (2026-12-03)
+
+Keep the source U+2192 arrow (`→`) in the current output for hoa066 and hoa067. Both
+remain `needs_review` because the arrow is shorter than in the source MathType preview.
+A longer U+27F6 arrow (`⟶`), tried on QA copies, did not reproduce the source length in
+Word or Writer, and Writer stored it as a MathML identifier instead of an operator. The
+QA cycles confirmed editing, saving and reopening on both routes; that does not lift
+the display limitation.
+
+This section adds evidence only. The
+[2026-12-01 snapshot](./acceptance/dsmt4-2026-12-01/README.md) stays current at 255
+accepted and 10 `needs_review` of 265 occurrences, with both occurrences in its
+[exceptions list](./acceptance/dsmt4-2026-12-01/exceptions.csv). No snapshot is added
+for 2026-12-03, and the 2026-11-30 and 2026-11-24 snapshots stay as history. The
+support policy is unchanged.
+
+- **Scope:** two occurrences in `Hoa_Ha_Noi_L1` (hoa066: paragraph 146, `rId140`;
+  hoa067: paragraph 147, `rId142`), two code points, two applications. U+2192 is the
+  character in the source MTEF, on an arrow template whose label slot above is empty.
+  U+27F6 was put on QA copies only. The routes are Word DOCX with native OMML, where
+  the current output writes each arrow as a math run, and a Writer ODT with embedded
+  LibreOffice Math built from the MathML, which keeps the empty slot in a `mover`.
+- **UI cycles:** eight completed on 2026-12-03, one per occurrence, code point and
+  application (four on Word, four on Writer). Each cycle edited one token other than
+  the arrow in the formula, saved, closed, reopened the same file through the UI, then
+  made a second trial edit and discarded it. Package checks of the eight saved files
+  found that only the target formula changed; the neighbouring formulas and the
+  document text are unchanged. Two Word cycles were interrupted, rerun on fresh copies,
+  and are not among the eight. The UI was driven by an agent on the real application
+  windows, not by a human hand. Headless runs and package reads were used to build the
+  QA copies and to compare files, not in place of a UI step. These are eight QA cycles,
+  not eight accepted occurrences.
+
+| | Word 16.115.2 (DOCX/OMML) | Writer 26.8.0.3 (ODT, embedded Math) |
+|---|---|---|
+| Code point after save and reopen | U+2192 kept, U+27F6 kept | U+2192 kept, U+27F6 kept (not changed back to U+2192) |
+| Stored form | math run, for both code points | `<mover>` with the empty slot, for both; U+2192 in `<mo>`, U+27F6 in `<mi>` |
+| Formula after reopen | OMML, still editable | embedded Math, still editable |
+| Arrow length against the source preview | `→` about 32–33%, `⟶` about 47–49% | `→` about 28–29%; `⟶` about 42–44% in the window |
+| How `⟶` is drawn | same Cambria Math font, axis and gaps to the operands as `→` | by a fallback font; thinner and lower than `→` in the window |
+
+- **Writer, two observations kept apart:** a headless PDF export of the ODT saved
+  through the UI shows the head of the long arrow touching the next character in both
+  occurrences. In the Writer window after reopening, no overlap was seen. The fallback
+  glyph is longer in the headless export than in the window.
+- **Measurement:** lengths are in capital-letter heights of the same formula, against
+  the preview of the source object in a PDF exported by Word. The Word values and the
+  Writer `→` value come from PDF exports, the Writer `⟶` value from window screenshots.
+  They are comparisons recorded in one QA environment, not acceptance thresholds.
+- **Limits:** one machine and one font set; the fallback font in the Writer window was
+  not identified. The U+27F6 copies were prepared by replacing the character in the
+  OMML (Word) and by importing MathML (Writer), so the cycles show that another token
+  can be edited and what the QA copy holds after reopening. Not run: typing the long
+  arrow directly in either editor, Writer opening or saving the DOCX, standalone
+  LibreOffice Math, and printing.
+- **Working record:** kept locally at `out/dsmt4-hoa066-hoa067-arrow-qa-20261203/`
+  (report, the eight-row table, hashes). Exams, QA copies, screenshots and journals are
+  not in the repository.
+
 ## Acceptance update (2026-12-01)
 
 The [2026-12-01 snapshot](./acceptance/dsmt4-2026-12-01/README.md) covers the same 265
