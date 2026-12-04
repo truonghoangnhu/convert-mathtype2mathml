@@ -17,6 +17,7 @@ RELEASES = {
     '2026.11.24': ('docs/acceptance/dsmt4-2026-11-24/', 'docs/dsmt4_delivery_guide.md'),
     '2026.12.03': ('docs/acceptance/dsmt4-2026-12-01/', 'docs/dsmt4_delivery_guide_2026-12-03.md'),
 }
+FIRST_RELEASE_DATE = (2026, 11, 24)
 
 
 def select_release(version, snapshot, guide, packaged):
@@ -35,6 +36,19 @@ def select_release(version, snapshot, guide, packaged):
     if not guide.endswith('.md') or guide not in packaged:
         raise ValueError(f'guide {guide} is not a Markdown file packaged from this checkout')
     return snapshot, guide
+
+
+def entry_date(version):
+    """Return the (year, month, day) stamped on every ZIP entry.
+
+    A version that is a calendar date the ZIP format can store (1980-2107) is used as is;
+    any other identifier keeps the date of the first release.
+    """
+    try:
+        day = datetime.datetime.strptime(version, '%Y.%m.%d')
+    except ValueError:
+        return FIRST_RELEASE_DATE
+    return (day.year, day.month, day.day) if 1980 <= day.year <= 2107 else FIRST_RELEASE_DATE
 
 
 def main():
@@ -85,16 +99,11 @@ def main():
     }, indent=2) + '\n').encode()
     payload['SHA256SUMS'] = ''.join(hashlib.sha256(data).hexdigest() + '  ' + path + '\n'
                                     for path, data in sorted(payload.items())).encode()
-    try:  # entries carry the version date; other identifiers keep the first release date
-        stamp = datetime.datetime.strptime(args.version, '%Y.%m.%d')
-        if stamp.year < 1980:
-            raise ValueError('before the ZIP epoch')
-    except ValueError:
-        stamp = datetime.datetime(2026, 11, 24)
+    stamp = entry_date(args.version) + (0, 0, 0)
     out.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path, 'x', compression=zipfile.ZIP_DEFLATED) as archive:
         for path, data in sorted(payload.items()):
-            entry = zipfile.ZipInfo(name + '/' + path, date_time=(stamp.year, stamp.month, stamp.day, 0, 0, 0))
+            entry = zipfile.ZipInfo(name + '/' + path, date_time=stamp)
             entry.compress_type = zipfile.ZIP_DEFLATED
             entry.external_attr = (0o100755 if path.endswith('.sh') else 0o100644) << 16
             archive.writestr(entry, data)

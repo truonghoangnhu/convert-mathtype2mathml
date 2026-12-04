@@ -1,11 +1,13 @@
 """The delivery bundle must name the snapshot and guide that belong to its version."""
 import importlib.util
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / 'scripts/release/build_dsmt4_bundle.py'
@@ -66,6 +68,35 @@ class ReleaseSelectionTest(unittest.TestCase):
             self.assertEqual(done.returncode, 2)
             self.assertIn('is recorded with snapshot docs/acceptance/dsmt4-2026-12-01/', done.stderr)
             self.assertEqual(list(Path(out).iterdir()), [])
+
+
+class EntryDateTest(unittest.TestCase):
+    FIRST = (2026, 11, 24)
+
+    def test_dated_versions_stamp_their_own_date(self):
+        self.assertEqual(builder.entry_date('2026.11.24'), self.FIRST)
+        self.assertEqual(builder.entry_date('2026.12.03'), (2026, 12, 3))
+        self.assertEqual(builder.entry_date('1980.01.01'), (1980, 1, 1))
+        self.assertEqual(builder.entry_date('2107.12.31'), (2107, 12, 31))
+
+    def test_versions_outside_the_zip_date_range_keep_the_first_release_date(self):
+        # 2108.01.01 used to reach zipfile, which failed after the output ZIP was created.
+        for version in ('2108.01.01', '9999.12.31', '1979.12.31', '0001.01.01'):
+            self.assertEqual(builder.entry_date(version), self.FIRST, version)
+
+    def test_other_identifiers_keep_the_first_release_date(self):
+        for version in ('2026.02.30', '2026.13.01', '2026.12.03-rc1', '2026.12', 'v1', '1.2.3.4'):
+            self.assertEqual(builder.entry_date(version), self.FIRST, version)
+
+    def test_every_entry_date_can_be_written_to_a_zip(self):
+        for version in ('2026.11.24', '2026.12.03', '1980.01.01', '2107.12.31', '2108.01.01',
+                        '9999.12.31', '1979.12.31', '2026.02.30', 'v1'):
+            date = builder.entry_date(version)
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, 'w') as archive:
+                archive.writestr(zipfile.ZipInfo('bundle/file.txt', date_time=date + (0, 0, 0)), b'x')
+            with zipfile.ZipFile(stream) as archive:
+                self.assertEqual(archive.infolist()[0].date_time, date + (0, 0, 0), version)
 
 
 if __name__ == '__main__':
