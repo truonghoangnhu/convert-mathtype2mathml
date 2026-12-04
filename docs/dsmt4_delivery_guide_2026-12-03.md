@@ -75,6 +75,10 @@ java -jar lib/docx-html-math.jar \
 
 Read the patch summary and skip breakdown. Missing/unusable sidecars and unsafe placements keep the original OLE; counts are not semantic acceptance. Open the result in Word and compare it with the source.
 
+The DOCX package can still contain the original MathType OLE data and preview images
+after the converter replaces the corresponding objects in the document body with OMML.
+The retained OLE count covers objects that the document body still references.
+
 ## Use the separate Writer route
 
 Writer is served by a second route: prepared MathML imported as a LibreOffice Math object embedded in a Writer document (ODT). For a chosen sidecar under `output/sidecars/mathml/`, run `prepare_libreoffice_mathml.py` as above, import the prepared file into LibreOffice Math, and verify edit/save/reopen and placement when embedding it in Writer.
