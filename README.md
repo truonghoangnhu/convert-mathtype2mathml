@@ -21,7 +21,8 @@ recovery path; preserve these objects until faithful decoding is demonstrated.
 
 ## Support and acceptance
 
-Delivery instructions: [DSMT4 release guide](./docs/dsmt4_delivery_guide.md).
+Delivery instructions: [DSMT4 delivery guide for the 2026.12.03 bundle](./docs/dsmt4_delivery_guide_2026-12-03.md) (255/265).
+The [2026-11-24 guide](./docs/dsmt4_delivery_guide.md) stays as the record of the `dsmt4-migration-2026.11.24` release.
 Portable evidence: [265-occurrence acceptance snapshot, 2026-12-01](./docs/acceptance/dsmt4-2026-12-01/README.md).
 The [2026-11-30 snapshot](./docs/acceptance/dsmt4-2026-11-30/README.md) (250/265) and the
 [2026-11-24 snapshot](./docs/acceptance/dsmt4-2026-11-24/README.md) (238/265) are kept unchanged; the
