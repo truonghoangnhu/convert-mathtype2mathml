@@ -47,6 +47,10 @@ import java.util.zip.ZipFile;
  *   <li>A part goes only when no remaining relationship of any part of the package (document, header, footer,
  *       package level, ...) points to it and it has no relationships of its own. Removing a relationship and
  *       deleting its target are separate decisions.</li>
+ *   <li>A part is identified the way the package identifies it: part names are equal without regard to letter
+ *       case, so a target spelled {@code media/IMAGE1.WMF} is the part stored as {@code media/image1.wmf}.
+ *       Counting, deciding and verifying all use that identity; reports and ZIP entries use the name the part
+ *       has in the package. The spelling of a kept relationship is not touched.</li>
  *   <li>Anything that cannot be resolved is kept.</li>
  * </ul>
  */
@@ -105,6 +109,10 @@ public final class ConvertedOleAssetPruner {
 
     private enum Role { OLE, PREVIEW }
 
+    /** A relationship chosen for removal: its owner, its id, and the part it reaches, by the name the package has for it. */
+    private record Edge(String owner, String id, PackagePartName target) {
+    }
+
     /**
      * Writes {@code prunedDocx} from {@code patchedDocx}. {@code prunedDocx} must not exist; it is removed again
      * if anything fails, so a caller never sees a half-written package.
@@ -155,7 +163,7 @@ public final class ConvertedOleAssetPruner {
         }
 
         Map<String, String> keptRelationships = new TreeMap<>();
-        List<String[]> toRemove = new ArrayList<>(); // owner, id, target part name
+        List<Edge> toRemove = new ArrayList<>();
         for (Map.Entry<String, Map<String, Set<Role>>> owner : candidates.entrySet()) {
             String ownerName = owner.getKey();
             PackagePart ownerPart = partOrNull(pkg, ownerName);
@@ -183,18 +191,19 @@ public final class ConvertedOleAssetPruner {
                 } else if (uses.unexplained(id) > 0) {
                     keptRelationships.put(key, "undetermined: the id still appears in " + ownerName + " outside a relationship attribute");
                 } else {
-                    String target = targetPartName(relationship);
-                    if (target == null || partOrNull(pkg, target) == null) {
+                    PackagePart target = targetPart(pkg, relationship);
+                    if (target == null) {
                         keptRelationships.put(key, "undetermined: target part cannot be resolved");
                     } else {
-                        toRemove.add(new String[]{ownerName, id, target});
+                        toRemove.add(new Edge(ownerName, id, target.getPartName()));
                     }
                 }
             }
         }
 
-        // Incoming relationships of every part, from every relationship set of the package.
-        Map<String, Integer> incoming = new HashMap<>();
+        // Incoming relationships of every part, from every relationship set of the package. PackagePartName
+        // compares as the package does, so every spelling of a target counts towards the same part.
+        Map<PackagePartName, Integer> incoming = new HashMap<>();
         boolean everyTargetResolved = true;
         List<PackageRelationship> all = new ArrayList<>();
         pkg.getRelationships().forEach(all::add);
@@ -207,7 +216,7 @@ public final class ConvertedOleAssetPruner {
             if (relationship.getTargetMode() != TargetMode.INTERNAL) {
                 continue;
             }
-            String target = targetPartName(relationship);
+            PackagePartName target = targetName(relationship);
             if (target == null) {
                 everyTargetResolved = false;
             } else {
@@ -215,16 +224,19 @@ public final class ConvertedOleAssetPruner {
             }
         }
 
-        Map<String, Integer> removedPerTarget = new HashMap<>();
-        for (String[] edge : toRemove) {
-            removedPerTarget.merge(edge[2], 1, Integer::sum);
+        Map<PackagePartName, Integer> removedPerTarget = new HashMap<>();
+        Map<String, PackagePartName> candidateParts = new TreeMap<>(); // by the name the part has in the package
+        for (Edge edge : toRemove) {
+            removedPerTarget.merge(edge.target(), 1, Integer::sum);
+            candidateParts.put(edge.target().getName(), edge.target());
         }
         List<String> removedParts = new ArrayList<>();
+        List<PackagePartName> partsToRemove = new ArrayList<>();
         Map<String, String> keptParts = new TreeMap<>();
-        for (Map.Entry<String, Integer> target : new TreeMap<>(removedPerTarget).entrySet()) {
-            String name = target.getKey();
-            int left = incoming.getOrDefault(name, 0) - target.getValue();
-            PackagePart part = partOrNull(pkg, name);
+        for (Map.Entry<String, PackagePartName> candidate : candidateParts.entrySet()) {
+            String name = candidate.getKey();
+            int left = incoming.getOrDefault(candidate.getValue(), 0) - removedPerTarget.get(candidate.getValue());
+            PackagePart part = partOrNull(pkg, candidate.getValue());
             if (!everyTargetResolved) {
                 keptParts.put(name, "a relationship of the package has a target that cannot be resolved");
             } else if (left > 0) {
@@ -233,16 +245,17 @@ public final class ConvertedOleAssetPruner {
                 keptParts.put(name, "it has relationships of its own");
             } else {
                 removedParts.add(name);
+                partsToRemove.add(candidate.getValue());
             }
         }
 
         List<String> removedRelationships = new ArrayList<>();
-        for (String[] edge : toRemove) {
-            partOrNull(pkg, edge[0]).removeRelationship(edge[1]);
-            removedRelationships.add(edge[0] + "#" + edge[1]);
+        for (Edge edge : toRemove) {
+            partOrNull(pkg, edge.owner()).removeRelationship(edge.id());
+            removedRelationships.add(edge.owner() + "#" + edge.id());
         }
-        for (String name : removedParts) {
-            pkg.removePart(PackagingURIHelper.createPartName(name));
+        for (PackagePartName name : partsToRemove) {
+            pkg.removePart(name);
         }
         return new Report(converted.size(), removedRelationships, removedParts, keptRelationships, keptParts);
     }
@@ -278,8 +291,9 @@ public final class ConvertedOleAssetPruner {
                 for (PackageRelationship relationship : kept.getRelationships()) {
                     actual.put(relationship.getId(), describe(relationship));
                     if (relationship.getTargetMode() == TargetMode.INTERNAL) {
-                        String target = targetPartName(relationship);
-                        require(target == null || afterParts.containsKey(target),
+                        // Looked up as the package resolves it, not by the spelling of the target.
+                        PackagePartName target = targetName(relationship);
+                        require(target == null || partOrNull(after, target) != null,
                                 "relationship " + name + "#" + relationship.getId() + " points to a removed part");
                     }
                 }
@@ -339,14 +353,32 @@ public final class ConvertedOleAssetPruner {
         }
     }
 
-    /** Target resolved against the owner's URI, as the package model does; null when it is not a part name. */
-    private static String targetPartName(PackageRelationship relationship) {
+    /** The part of that name, looked up with the package's own name equality (letter case is not significant). */
+    private static PackagePart partOrNull(OPCPackage pkg, PackagePartName partName) {
         try {
-            PackagePartName name = PackagingURIHelper.createPartName(relationship.getTargetURI());
-            return name.getName();
+            return pkg.getPart(partName);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * Target of an internal relationship resolved against its owner, as the package model does; null when it is
+     * not a part name. Two results are equal when the package takes them for the same part, whatever the
+     * spelling; the name a part really has comes from {@link PackagePart#getPartName()}.
+     */
+    private static PackagePartName targetName(PackageRelationship relationship) {
+        try {
+            return PackagingURIHelper.createPartName(relationship.getTargetURI());
         } catch (InvalidFormatException | RuntimeException ex) {
             return null;
         }
+    }
+
+    /** The part an internal relationship reaches in this package, or null when there is none. */
+    private static PackagePart targetPart(OPCPackage pkg, PackageRelationship relationship) {
+        PackagePartName name = targetName(relationship);
+        return name == null ? null : partOrNull(pkg, name);
     }
 
     /** Where the owner XML still uses relationship ids: {@code r:*} attributes and the legacy {@code o:relid}. */

@@ -19,6 +19,7 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.text.Normalizer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -272,8 +273,11 @@ public final class DocxToHtmlCli {
 
         // Opt-in: the default path above is not touched by this branch.
         // The summary record is appended after the output has been published, so the summary path must not be
-        // one of the files of the run. Checked before anything is patched or opened for writing.
-        refuseSummaryJsonlOnAFileOfTheRun(patchSummaryJsonl, input, output, mathmlManifest, "no file was written");
+        // one of the files of the run: the input, the output, the manifest, or a sidecar the manifest names
+        // (read or not in this run). Checked before anything is patched or opened for writing.
+        Collection<Path> sidecarFiles = repository.sidecarFiles();
+        refuseSummaryJsonlOnAFileOfTheRun(patchSummaryJsonl, input, output, mathmlManifest, sidecarFiles,
+                "no file was written");
         DocxMathPatchMain patcher = new DocxMathPatchMain(repository, patchLogLevel);
         DocxMathPatchMain.PatchSummary summary;
         try {
@@ -287,7 +291,7 @@ public final class DocxToHtmlCli {
         String record = withPruning(buildPatchSummaryJsonRecord(input, output, mathmlManifest, summary), pruning);
         if (patchSummaryJsonl != null) {
             // Again by file identity now that the output exists, in case the paths changed during the run.
-            refuseSummaryJsonlOnAFileOfTheRun(patchSummaryJsonl, input, output, mathmlManifest,
+            refuseSummaryJsonlOnAFileOfTheRun(patchSummaryJsonl, input, output, mathmlManifest, sidecarFiles,
                     "the output was written, the summary record was not");
             Files.createDirectories(patchSummaryJsonl.getParent());
             Files.writeString(patchSummaryJsonl, record + System.lineSeparator(), StandardCharsets.UTF_8,
@@ -301,15 +305,19 @@ public final class DocxToHtmlCli {
         }
     }
 
-    /** Exits with status 2 when appending to {@code summary} would write into the input, the output or the manifest. */
+    /**
+     * Exits with status 2 when appending to {@code summary} would write into the input, the output, the manifest
+     * or one of its sidecar files.
+     */
     private static void refuseSummaryJsonlOnAFileOfTheRun(
-            Path summary, Path input, Path output, Path mathmlManifest, String whatHappened) {
+            Path summary, Path input, Path output, Path mathmlManifest, Collection<Path> sidecarFiles,
+            String whatHappened) {
         if (summary == null) {
             return;
         }
         String conflict;
         try {
-            conflict = summaryJsonlConflict(summary, input, output, mathmlManifest);
+            conflict = summaryJsonlConflict(summary, input, output, mathmlManifest, sidecarFiles);
         } catch (IOException ex) {
             // Not knowing is not a reason to go on.
             conflict = summary + " cannot be told apart from the files of this run (" + ex + ")";
@@ -322,43 +330,65 @@ public final class DocxToHtmlCli {
     }
 
     /**
-     * How an append to {@code summary} would land on the input DOCX, the output DOCX or the MathML manifest, or
-     * null when it lands on none of them. {@code summary} is the exact path that is appended to.
+     * How an append to {@code summary} would land on the input DOCX, the output DOCX, the MathML manifest or a
+     * sidecar file the manifest names, or null when it lands on none of them. {@code summary} is the exact path
+     * that is appended to; {@code sidecarFiles} are the paths the manifest loader resolved.
      */
-    private static String summaryJsonlConflict(Path summary, Path input, Path output, Path mathmlManifest)
+    private static String summaryJsonlConflict(
+            Path summary, Path input, Path output, Path mathmlManifest, Collection<Path> sidecarFiles)
             throws IOException {
-        Map<String, Path> files = new LinkedHashMap<>();
-        files.put("input DOCX", input);
-        files.put("output DOCX", output);
-        if (mathmlManifest != null) {
-            files.put("MathML manifest", mathmlManifest);
+        SummaryPath summaryPath = new SummaryPath(summary);
+        String conflict = summaryPath.conflictWith("input DOCX", input);
+        if (conflict == null) {
+            conflict = summaryPath.conflictWith("output DOCX", output);
         }
-        for (Map.Entry<String, Path> file : files.entrySet()) {
-            String how = sameWriteTarget(summary, file.getValue());
-            if (how != null) {
-                return summary + " " + how + " the " + file.getKey() + " " + file.getValue();
+        if (conflict == null && mathmlManifest != null) {
+            conflict = summaryPath.conflictWith("MathML manifest", mathmlManifest);
+        }
+        for (Path sidecar : sidecarFiles) {
+            if (conflict != null) {
+                break;
             }
+            conflict = summaryPath.conflictWith("MathML sidecar", sidecar);
         }
-        return null;
+        return conflict;
     }
 
-    /** Null when writing to the two paths reaches different files; otherwise how they coincide. */
-    private static String sameWriteTarget(Path first, Path second) throws IOException {
-        if (first.equals(second)) {
-            return "is";
+    /** The summary path of one check; where a write to it lands is resolved once and reused for every file. */
+    private static final class SummaryPath {
+        private final Path path;
+        private WriteTarget target;
+
+        SummaryPath(Path path) {
+            this.path = path;
         }
-        WriteTarget a = WriteTarget.of(first);
-        WriteTarget b = WriteTarget.of(second);
-        if (a.missing().size() != b.missing().size() || !Files.isSameFile(a.existing(), b.existing())) {
-            return null;
+
+        /** Null when writing to the summary and to {@code file} reaches different files; otherwise the diagnostic. */
+        String conflictWith(String role, Path file) throws IOException {
+            String how = sameWriteTargetAs(file);
+            return how == null ? null : path + " " + how + " the " + role + " " + file;
         }
-        for (int i = 0; i < a.missing().size(); i++) {
-            if (!sameNameOnSomeFileSystem(a.missing().get(i), b.missing().get(i))) {
+
+        private String sameWriteTargetAs(Path other) throws IOException {
+            if (path.equals(other)) {
+                return "is";
+            }
+            if (target == null) {
+                target = WriteTarget.of(path);
+            }
+            WriteTarget a = target;
+            WriteTarget b = WriteTarget.of(other);
+            if (a.missing().size() != b.missing().size() || !Files.isSameFile(a.existing(), b.existing())) {
                 return null;
             }
+            for (int i = 0; i < a.missing().size(); i++) {
+                if (!sameNameOnSomeFileSystem(a.missing().get(i), b.missing().get(i))) {
+                    return null;
+                }
+            }
+            // Both exist: the same file under another name, through a symbolic link or as a hard link.
+            return a.missing().isEmpty() ? "is the same file as" : "would be the same file as";
         }
-        // Both exist: the same file under another name, through a symbolic link or as a hard link.
-        return a.missing().isEmpty() ? "is the same file as" : "would be the same file as";
     }
 
     /**

@@ -3,6 +3,11 @@ package com.example.docxmath.word;
 import com.example.docxmath.DocxToHtmlCli;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.poi.openxml4j.opc.OPCPackage;
+import org.apache.poi.openxml4j.opc.PackageAccess;
+import org.apache.poi.openxml4j.opc.PackagePart;
+import org.apache.poi.openxml4j.opc.PackageRelationship;
+import org.apache.poi.openxml4j.opc.PackagingURIHelper;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.junit.jupiter.api.Test;
@@ -18,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
@@ -131,6 +137,84 @@ final class ConvertedOleAssetPrunerTest {
         String bodyRelationships = text(pruned, "word/_rels/document.xml.rels");
         assertFalse(bodyRelationships.contains("rIdPreview1"));
         assertFalse(bodyRelationships.contains("rIdOle1"));
+    }
+
+    @Test
+    void previewSharedWithHeaderAndFooterUnderAnotherLetterCaseIsTheSamePartAndStays() throws Exception {
+        // Header and footer show the preview of the converted object through their own relationships, and both
+        // spell the target in upper case. The package treats part names without regard to letter case, so these
+        // are relationships to the one part word/media/image1.wmf.
+        Fixture fixture = new Fixture().object(1, true)
+                .header("<Relationship Id=\"rIdShared\" Type=\"" + REL + "/image\" Target=\"media/IMAGE1.WMF\"/>", List.of("rIdShared"))
+                .footer("<Relationship Id=\"rIdFooterShared\" Type=\"" + REL + "/image\" Target=\"media/IMAGE1.WMF\"/>", List.of("rIdFooterShared"));
+        Path input = fixture.write();
+        Path plain = fixture.dir.resolve("default.docx");
+        Path pruned = fixture.dir.resolve("pruned.docx");
+        fixture.patcher().patch(input, plain);
+
+        DocxMathPatchMain patcher = fixture.patcher();
+        DocxMathPatchMain.PatchSummary summary = patcher.patch(input, pruned, true);
+
+        assertEquals(1, summary.patchedBlocks() + summary.patchedInline());
+        ConvertedOleAssetPruner.Report report = patcher.lastPruneReport();
+        assertEquals(List.of("/word/document.xml#rIdOle1", "/word/document.xml#rIdPreview1"), report.removedRelationships());
+        assertEquals(List.of("/word/embeddings/oleObject1.bin"), report.removedParts());
+        assertEquals(Map.of("/word/media/image1.wmf", "2 other relationship(s) still point to it"), report.keptParts());
+        // In the ZIP: the payload is gone, the image is one entry under its own name with its bytes.
+        Set<String> names = names(pruned);
+        assertFalse(names.contains("word/embeddings/oleObject1.bin"));
+        assertEquals(List.of("word/media/image1.wmf"),
+                names.stream().filter(name -> name.equalsIgnoreCase("word/media/image1.wmf")).toList());
+        assertArrayEquals(bytes(input, "word/media/image1.wmf"), bytes(pruned, "word/media/image1.wmf"));
+        String bodyRelationships = text(pruned, "word/_rels/document.xml.rels");
+        assertFalse(bodyRelationships.contains("rIdOle1") || bodyRelationships.contains("rIdPreview1"));
+        // The kept relationships are the ones of the default output, spelling included, and still reach the part
+        // as the package resolves them.
+        assertArrayEquals(bytes(plain, "word/_rels/header1.xml.rels"), bytes(pruned, "word/_rels/header1.xml.rels"));
+        assertArrayEquals(bytes(plain, "word/_rels/footer1.xml.rels"), bytes(pruned, "word/_rels/footer1.xml.rels"));
+        assertTrue(text(pruned, "word/_rels/header1.xml.rels").contains("Target=\"media/IMAGE1.WMF\""));
+        assertTrue(text(pruned, "word/_rels/footer1.xml.rels").contains("Target=\"media/IMAGE1.WMF\""));
+        assertArrayEquals(bytes(plain, "word/document.xml"), bytes(pruned, "word/document.xml"));
+        assertEquals("/word/media/image1.wmf", resolvedTarget(pruned, "/word/header1.xml", "rIdShared"));
+        assertEquals("/word/media/image1.wmf", resolvedTarget(pruned, "/word/footer1.xml", "rIdFooterShared"));
+        try (InputStream in = Files.newInputStream(pruned); XWPFDocument document = new XWPFDocument(in)) {
+            assertEquals(1, document.getHeaderList().size());
+            assertEquals(1, document.getFooterList().size());
+        }
+    }
+
+    @Test
+    void bodyTargetInAnotherLetterCaseIsCountedAndRemovedUnderTheNameOfThePart() throws Exception {
+        // The other way round: the body relationship of the converted object spells the preview target in upper
+        // case, header and footer use the name of the entry. Still one part with three incoming relationships.
+        Fixture shared = new Fixture().object(1, true).retarget("rIdPreview1", "media/IMAGE1.WMF")
+                .header("<Relationship Id=\"rIdShared\" Type=\"" + REL + "/image\" Target=\"media/image1.wmf\"/>", List.of("rIdShared"))
+                .footer("<Relationship Id=\"rIdFooterShared\" Type=\"" + REL + "/image\" Target=\"media/image1.wmf\"/>", List.of("rIdFooterShared"));
+        Path sharedInput = shared.write();
+        Path sharedPruned = shared.dir.resolve("pruned.docx");
+
+        DocxMathPatchMain sharedPatcher = shared.patcher();
+        sharedPatcher.patch(sharedInput, sharedPruned, true);
+
+        assertEquals(List.of("/word/document.xml#rIdOle1", "/word/document.xml#rIdPreview1"), sharedPatcher.lastPruneReport().removedRelationships());
+        assertEquals(List.of("/word/embeddings/oleObject1.bin"), sharedPatcher.lastPruneReport().removedParts());
+        assertEquals(Map.of("/word/media/image1.wmf", "2 other relationship(s) still point to it"), sharedPatcher.lastPruneReport().keptParts());
+        assertArrayEquals(bytes(sharedInput, "word/media/image1.wmf"), bytes(sharedPruned, "word/media/image1.wmf"));
+        assertEquals("/word/media/image1.wmf", resolvedTarget(sharedPruned, "/word/header1.xml", "rIdShared"));
+        assertEquals("/word/media/image1.wmf", resolvedTarget(sharedPruned, "/word/footer1.xml", "rIdFooterShared"));
+
+        // Nobody else uses it: the part is removed, and the report and the ZIP name it as the package does.
+        Fixture alone = new Fixture().object(1, true).retarget("rIdPreview1", "media/IMAGE1.WMF").picture();
+        Path alonePruned = alone.dir.resolve("pruned.docx");
+
+        DocxMathPatchMain alonePatcher = alone.patcher();
+        alonePatcher.patch(alone.write(), alonePruned, true);
+
+        assertEquals(List.of("/word/embeddings/oleObject1.bin", "/word/media/image1.wmf"), alonePatcher.lastPruneReport().removedParts());
+        assertTrue(alonePatcher.lastPruneReport().keptParts().isEmpty());
+        Set<String> names = names(alonePruned);
+        assertTrue(names.stream().noneMatch(name -> name.equalsIgnoreCase("word/media/image1.wmf")), names.toString());
+        assertTrue(names.contains("word/media/picture.png"));
     }
 
     @Test
@@ -365,6 +449,46 @@ final class ConvertedOleAssetPrunerTest {
     }
 
     @Test
+    void cliRefusesASummaryJsonlThatIsAMathmlSidecarOfTheManifest() throws Exception {
+        // the sidecar of the object that would be converted
+        Alias direct = new Alias();
+        direct.refused(direct.sidecar(1).toString(), direct.sidecar(1), "MathML sidecar");
+
+        // the same file through a relative path with a ".." segment
+        Alias relative = new Alias();
+        relative.refused("sidecars/mathml/../mathml/eq1.mathml", relative.sidecar(1), "MathML sidecar");
+
+        // a sidecar that the manifest lists for a part this document does not have: loaded, not read in this run
+        Alias unused = new Alias(fixture -> fixture.sidecarLine("/word/media/elsewhere.wmf", "mathml/elsewhere.mathml", true));
+        Path elsewhere = unused.dir.resolve("sidecars/mathml/elsewhere.mathml");
+        unused.refused(elsewhere.toString(), elsewhere, "MathML sidecar");
+
+        // a sidecar that the manifest names and that does not exist yet: the summary would create it
+        Alias absent = new Alias(fixture -> fixture.sidecarLine("/word/media/later.wmf", "mathml/later.mathml", false));
+        Path later = absent.dir.resolve("sidecars/mathml/later.mathml");
+        absent.refused(later.toString(), later, "MathML sidecar");
+        assertFalse(Files.exists(later));
+    }
+
+    @Test
+    void cliRefusesLinksToAMathmlSidecarAsSummaryJsonl() throws Exception {
+        Alias hardLink = new Alias();
+        Path linked = hardLink.dir.resolve("summary.jsonl");
+        assumeTrue(link(() -> Files.createLink(linked, hardLink.sidecar(1))), "hard links are not available here");
+        hardLink.refused(linked.toString(), hardLink.sidecar(1), "MathML sidecar");
+
+        Alias symbolic = new Alias();
+        Path link = symbolic.dir.resolve("summary.jsonl");
+        assumeTrue(link(() -> Files.createSymbolicLink(link, symbolic.sidecar(1))), "symbolic links are not available here");
+        symbolic.refused(link.toString(), symbolic.sidecar(1), "MathML sidecar");
+
+        // the sidecar reached through a directory that is a symbolic link
+        Alias parent = new Alias();
+        Files.createSymbolicLink(parent.dir.resolve("alias"), parent.dir.resolve("sidecars"));
+        parent.refused(parent.dir.resolve("alias/mathml/eq1.mathml").toString(), parent.sidecar(1), "MathML sidecar");
+    }
+
+    @Test
     void cliWritesASeparateSummaryJsonlAppendsToItAndPrintsTheRecordOnStdoutWhenAsked() throws Exception {
         Fixture fixture = new Fixture().object(1, true).object(2, false);
         Path input = fixture.write();
@@ -374,6 +498,7 @@ final class ConvertedOleAssetPrunerTest {
         Path third = fixture.dir.resolve("third.docx");
         Path summary = fixture.dir.resolve("reports").resolve("run").resolve("summary.jsonl");
         byte[] inputBytes = Files.readAllBytes(input);
+        Map<String, String> sidecarsBefore = tree(manifest.getParent());
         ObjectMapper json = new ObjectMapper();
 
         CliRun run = cli(fixture.dir, "--patch-docx", input.toString(), first.toString(), "--mathml-manifest", manifest.toString(),
@@ -440,6 +565,7 @@ final class ConvertedOleAssetPrunerTest {
         assertEquals(pruning, printed.path("ole_asset_pruning"));
         assertEquals(2, Files.readAllLines(summary).size());
         assertArrayEquals(inputBytes, Files.readAllBytes(input));
+        assertEquals(sidecarsBefore, tree(manifest.getParent()), "manifest and sidecars are as they were");
         assertNoTemporaryFiles(fixture.dir);
     }
 
@@ -474,22 +600,35 @@ final class ConvertedOleAssetPrunerTest {
         private final Fixture fixture = new Fixture().object(1, true);
         private final Path dir = fixture.dir;
         private final Path input;
+        private final Path manifest;
         private final Path output = dir.resolve("out.docx");
         private final byte[] inputBytes;
 
         Alias() throws IOException {
+            this(fixture -> { });
+        }
+
+        Alias(java.util.function.Consumer<Fixture> more) throws IOException {
+            more.accept(fixture);
             input = fixture.write();
+            manifest = fixture.manifest();
             inputBytes = Files.readAllBytes(input);
         }
 
+        Path sidecar(int n) {
+            return dir.resolve("sidecars").resolve("mathml").resolve("eq" + n + ".mathml");
+        }
+
         CliRun run(String summaryArgument) throws Exception {
-            return cli(dir, "--patch-docx", input.toString(), output.toString(), "--mathml-manifest", fixture.manifest().toString(),
+            return cli(dir, "--patch-docx", input.toString(), output.toString(), "--mathml-manifest", manifest.toString(),
                     "--prune-converted-ole-assets", "--patch-summary-jsonl", summaryArgument);
         }
 
         void refused(String summaryArgument, Path collidesWith, String role) throws Exception {
+            Map<String, String> sidecarsBefore = tree(manifest.getParent());
             CliRun run = run(summaryArgument);
             assertRefusedBeforeWriting(run, collidesWith, role, fixture, inputBytes, output);
+            assertEquals(sidecarsBefore, tree(manifest.getParent()), "manifest and sidecars are byte-identical");
         }
 
         void assertNothingWritten() throws IOException {
@@ -530,6 +669,26 @@ final class ConvertedOleAssetPrunerTest {
         }
     }
 
+    /** Every regular file below a directory, with its content: the manifest and the sidecars it points to. */
+    private static Map<String, String> tree(Path directory) throws IOException {
+        Map<String, String> files = new TreeMap<>();
+        try (var paths = Files.walk(directory)) {
+            for (Path file : paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).toList()) {
+                files.put(directory.relativize(file).toString(), Files.readString(file));
+            }
+        }
+        return files;
+    }
+
+    /** Name of the part that a relationship of {@code owner} reaches, resolved the way the package does it. */
+    private static String resolvedTarget(Path docx, String owner, String relationshipId) throws Exception {
+        try (OPCPackage pkg = OPCPackage.open(docx.toFile(), PackageAccess.READ)) {
+            PackageRelationship relationship = pkg.getPart(PackagingURIHelper.createPartName(owner)).getRelationship(relationshipId);
+            PackagePart target = pkg.getPart(PackagingURIHelper.createPartName(relationship.getTargetURI()));
+            return target == null ? null : target.getPartName().getName();
+        }
+    }
+
     private static Set<String> fieldNames(JsonNode node) {
         Set<String> names = new TreeSet<>();
         node.fieldNames().forEachRemaining(names::add);
@@ -563,6 +722,9 @@ final class ConvertedOleAssetPrunerTest {
         private final List<Integer> withSidecar = new ArrayList<>();
         private String headerRelationships;
         private List<String> headerPictureIds = List.of();
+        private String footerRelationships;
+        private List<String> footerPictureIds = List.of();
+        private final List<String[]> extraSidecarLines = new ArrayList<>(); // part name, relative file, "true" to create it
 
         Fixture() throws IOException {
             dir = Files.createTempDirectory("prune-converted-ole");
@@ -604,6 +766,25 @@ final class ConvertedOleAssetPrunerTest {
             return this;
         }
 
+        Fixture footer(String footerRelationshipsXml, List<String> pictureIds) {
+            footerRelationships = footerRelationshipsXml;
+            footerPictureIds = pictureIds;
+            relationships.put("rIdFooter1", "<Relationship Id=\"rIdFooter1\" Type=\"" + REL + "/footer\" Target=\"footer1.xml\"/>");
+            return this;
+        }
+
+        /** Spells the target of a body relationship differently; the part keeps its name. */
+        Fixture retarget(String id, String target) {
+            relationships.computeIfPresent(id, (key, xml) -> xml.replaceFirst("Target=\"[^\"]*\"", "Target=\"" + target + "\""));
+            return this;
+        }
+
+        /** One more manifest line, for a part the document may not have. */
+        Fixture sidecarLine(String partName, String relativeFile, boolean createFile) {
+            extraSidecarLines.add(new String[]{partName, relativeFile, Boolean.toString(createFile)});
+            return this;
+        }
+
         private void declare(int n, boolean sidecar, String previewId, String previewTarget) {
             relationships.put("rIdOle" + n, "<Relationship Id=\"rIdOle" + n + "\" Type=\"" + REL + "/oleObject\" Target=\"embeddings/oleObject" + n + ".bin\"/>");
             relationships.put(previewId, "<Relationship Id=\"" + previewId + "\" Type=\"" + REL + "/image\" Target=\"" + previewTarget + "\"/>");
@@ -632,6 +813,12 @@ final class ConvertedOleAssetPrunerTest {
                 lines.append("/word/embeddings/oleObject").append(n).append(".bin\tmathml/eq").append(n).append(".mathml\n");
                 Files.writeString(sidecars.resolve("mathml/eq" + n + ".mathml"), MATHML);
             }
+            for (String[] line : extraSidecarLines) {
+                lines.append(line[0]).append('\t').append(line[1]).append('\n');
+                if (Boolean.parseBoolean(line[2])) {
+                    Files.writeString(sidecars.resolve(line[1]), MATHML);
+                }
+            }
             Path manifest = sidecars.resolve("manifest.tsv");
             Files.writeString(manifest, lines.toString());
             return manifest;
@@ -642,6 +829,7 @@ final class ConvertedOleAssetPrunerTest {
                     + "\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:v=\"urn:schemas-microsoft-com:vml\""
                     + " xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"";
             String section = "<w:sectPr>" + (headerRelationships == null ? "" : "<w:headerReference w:type=\"default\" r:id=\"rIdHeader1\"/>")
+                    + (footerRelationships == null ? "" : "<w:footerReference w:type=\"default\" r:id=\"rIdFooter1\"/>")
                     + "<w:pgSz w:w=\"11906\" w:h=\"16838\"/></w:sectPr>";
             Path input = dir.resolve("input.docx");
             try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(input))) {
@@ -653,6 +841,7 @@ final class ConvertedOleAssetPrunerTest {
                         + "<Default Extension=\"wmf\" ContentType=\"image/x-wmf\"/><Default Extension=\"png\" ContentType=\"image/png\"/>"
                         + "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
                         + (headerRelationships == null ? "" : "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>")
+                        + (footerRelationships == null ? "" : "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>")
                         + "</Types>").getBytes(StandardCharsets.UTF_8));
                 put(zip, "_rels/.rels", ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                         + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
@@ -673,6 +862,18 @@ final class ConvertedOleAssetPrunerTest {
                     put(zip, "word/_rels/header1.xml.rels", ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
                             + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
                             + headerRelationships + "</Relationships>").getBytes(StandardCharsets.UTF_8));
+                }
+                if (footerRelationships != null) {
+                    StringBuilder pictures = new StringBuilder();
+                    for (String id : footerPictureIds) {
+                        pictures.append("<w:r><w:pict><v:shape id=\"f").append(id).append("\" style=\"width:10pt;height:10pt\"><v:imagedata r:id=\"")
+                                .append(id).append("\"/></v:shape></w:pict></w:r>");
+                    }
+                    put(zip, "word/footer1.xml", ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr " + namespaces + "><w:p>"
+                            + pictures + "</w:p></w:ftr>").getBytes(StandardCharsets.UTF_8));
+                    put(zip, "word/_rels/footer1.xml.rels", ("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+                            + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+                            + footerRelationships + "</Relationships>").getBytes(StandardCharsets.UTF_8));
                 }
                 for (Map.Entry<String, byte[]> part : parts.entrySet()) {
                     put(zip, part.getKey(), part.getValue());

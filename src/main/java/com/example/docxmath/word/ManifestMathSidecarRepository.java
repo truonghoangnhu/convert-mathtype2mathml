@@ -4,6 +4,7 @@ import com.example.docxmath.MathmlSidecarRegistry;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Set;
 
 public final class ManifestMathSidecarRepository implements MathSidecarRepository {
     private final MathmlSidecarRegistry registry;
@@ -20,6 +21,11 @@ public final class ManifestMathSidecarRepository implements MathSidecarRepositor
         return new ManifestMathSidecarRepository(
                 manifestFile == null ? MathmlSidecarRegistry.empty() : MathmlSidecarRegistry.load(manifestFile)
         );
+    }
+
+    /** The sidecar files the loaded manifest names, as the registry resolved them. */
+    public Set<Path> sidecarFiles() {
+        return registry.sidecarFiles();
     }
 
     @Override

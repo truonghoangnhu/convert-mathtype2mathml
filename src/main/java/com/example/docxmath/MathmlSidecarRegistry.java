@@ -4,10 +4,13 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Maps original DOCX part names (for example /word/media/image12.wmf or /word/embeddings/oleObject3.bin)
@@ -17,6 +20,7 @@ public final class MathmlSidecarRegistry {
     private final Map<String, Path> byPartName = new HashMap<>();
     private final Map<String, Path> byLeafName = new HashMap<>();
     private final Map<Path, String> mathmlTextCache = new HashMap<>();
+    private final Set<Path> sidecarFiles = new LinkedHashSet<>();
 
     private MathmlSidecarRegistry() {
     }
@@ -46,6 +50,7 @@ public final class MathmlSidecarRegistry {
             Path mathmlFile = baseDir.resolve(parts[1]).normalize();
             registry.byPartName.put(partName, mathmlFile);
             registry.indexLeafName(partName, mathmlFile);
+            registry.sidecarFiles.add(mathmlFile);
         }
         return registry;
     }
@@ -56,6 +61,14 @@ public final class MathmlSidecarRegistry {
 
     public boolean isEmpty() {
         return byPartName.isEmpty() && byLeafName.isEmpty();
+    }
+
+    /**
+     * Every sidecar file named by the manifest, as resolved when it was loaded: the paths that part-name and
+     * leaf-name lookups read from, whether or not a lookup has asked for them yet. Read-only.
+     */
+    public Set<Path> sidecarFiles() {
+        return Collections.unmodifiableSet(sidecarFiles);
     }
 
     public String readMathmlForPart(String partName) throws IOException {

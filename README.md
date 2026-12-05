@@ -488,8 +488,9 @@ Patch-docx logging:
   everything that cannot be resolved stay. The output must be a new file. Without the flag the output is unchanged
   and keeps this data, as described in the delivery guide. The flag prints one extra `OLE asset pruning:` line and adds
   an `ole_asset_pruning` object to the JSONL record. With the flag, `--patch-summary-jsonl` must name a file of its
-  own: when it leads to the input DOCX, the output DOCX or the manifest (the same path, a `..` spelling, a symbolic
-  or hard link, another letter case of the new output), the run stops with exit code 2 before any file is written.
+  own: when it leads to the input DOCX, the output DOCX, the manifest or a MathML sidecar file the manifest names
+  (the same path, a `..` spelling, a symbolic or hard link, another letter case of the new output), the run stops
+  with exit code 2 before any file is written.
   The flag is not used by `convert_docx_to_omml.sh` and is not part of the `dsmt4-migration-2026.12.03` release.
 - summary format stays compact and now appends `multi_patched=... multi_skipped_unsafe=... multi_skipped_ambiguous=...`
 - patch-docx output also prints a stable `Skip breakdown:` section with one line per taxonomy reason in enum order:
