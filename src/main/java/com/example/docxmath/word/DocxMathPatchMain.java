@@ -35,6 +35,9 @@ public final class DocxMathPatchMain {
     private final MultiObjectSafetyEvaluator multiObjectSafetyEvaluator;
     private final LogLevel logLevel;
     private final Map<String, Integer> conversionDiagnostics = new java.util.LinkedHashMap<>();
+    // Objects replaced by OMML in the last patch(...) call; only read by the opt-in pruning pass.
+    private final List<ConvertedOleAssetPruner.ConvertedObject> convertedObjects = new ArrayList<>();
+    private ConvertedOleAssetPruner.Report lastPruneReport;
 
     public DocxMathPatchMain(MathSidecarRepository sidecarRepository) {
         this(sidecarRepository, LogLevel.WARNINGS);
@@ -89,8 +92,66 @@ public final class DocxMathPatchMain {
         }
     }
 
+    /**
+     * Same as {@link #patch(Path, Path)} unless {@code pruneConvertedOleAssets} is set. With it, the OLE payloads
+     * and preview images of the objects converted in this run are removed from the output package when nothing
+     * else uses them. The output must be a new file: it is written beside the target, verified and then moved
+     * into place, so a failure leaves no output behind.
+     */
+    public PatchSummary patch(Path inputDocx, Path outputDocx, boolean pruneConvertedOleAssets) throws IOException {
+        lastPruneReport = null;
+        if (!pruneConvertedOleAssets) {
+            return patch(inputDocx, outputDocx);
+        }
+        Path input = inputDocx.toAbsolutePath().normalize();
+        Path output = outputDocx.toAbsolutePath().normalize();
+        if (Files.exists(output)) {
+            throw new ConvertedOleAssetPruner.PruneRefusedException(Files.isSameFile(input, output)
+                    ? "pruning needs an output file different from the input: " + output
+                    : "pruning does not overwrite an existing output: " + output);
+        }
+        Files.createDirectories(output.getParent());
+        Path patched = Files.createTempFile(output.getParent(), output.getFileName() + ".patched-", ".tmp");
+        Path pruned = patched.resolveSibling(patched.getFileName() + ".pruned");
+        try {
+            PatchSummary summary;
+            try (InputStream in = Files.newInputStream(input);
+                 XWPFDocument document = new XWPFDocument(in)) {
+                summary = patch(document);
+                if (summary.patchedBlocks() == 0 && summary.patchedInline() == 0) {
+                    // Nothing was converted, so there is nothing to prune: same result as the default path.
+                    Files.copy(input, output);
+                    lastPruneReport = ConvertedOleAssetPruner.Report.nothingConverted();
+                    return summary;
+                }
+                try (OutputStream out = Files.newOutputStream(patched)) {
+                    document.write(out);
+                }
+            }
+            lastPruneReport = ConvertedOleAssetPruner.prune(patched, pruned, List.copyOf(convertedObjects));
+            Files.move(pruned, output);
+            return summary;
+        } finally {
+            Files.deleteIfExists(patched);
+            Files.deleteIfExists(pruned);
+        }
+    }
+
+    /** Report of the pruning pass of the last {@link #patch(Path, Path, boolean)} call, or null when not requested. */
+    public ConvertedOleAssetPruner.Report lastPruneReport() {
+        return lastPruneReport;
+    }
+
+    private void recordConverted(MathOccurrence occurrence) {
+        convertedObjects.add(new ConvertedOleAssetPruner.ConvertedObject(
+                occurrence.document().getPackagePart().getPartName().getName(),
+                occurrence.oleRelationshipId(),
+                occurrence.previewRelationshipId()));
+    }
+
     PatchSummary patch(XWPFDocument document) throws IOException {
         conversionDiagnostics.clear();
+        convertedObjects.clear();
         int totalOccurrences = 0;
         int nativeOmmlUntouched = 0;
         int patchedBlocks = 0;
@@ -145,11 +206,16 @@ public final class DocxMathPatchMain {
                 }
                 if (outcome.patchedParagraph()) {
                     multiObjectPatchedParagraphs++;
+                    // The whole plan was applied to the live paragraph; a rolled-back plan never gets here.
+                    objectOccurrences.forEach(this::recordConverted);
                 }
                 continue;
             }
 
             SingleOccurrenceOutcome outcome = patchSingleOccurrence(objectOccurrences.get(0));
+            if (outcome.patchedBlocks() + outcome.patchedInline() > 0) {
+                recordConverted(objectOccurrences.get(0));
+            }
             patchedBlocks += outcome.patchedBlocks();
             patchedInline += outcome.patchedInline();
             unresolved += outcome.unresolved();
