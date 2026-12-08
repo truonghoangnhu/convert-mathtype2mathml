@@ -207,10 +207,6 @@ public final class DocxToHtmlCli {
         }
         Path input = Path.of(args[0]).toAbsolutePath().normalize();
         Path output = Path.of(args[1]).toAbsolutePath().normalize();
-        Path outputParent = output.getParent();
-        if (outputParent != null) {
-            Files.createDirectories(outputParent);
-        }
         Path mathmlManifest = null;
         Path patchSummaryJsonl = null;
         boolean patchSummaryJsonlStdout = false;
@@ -262,9 +258,22 @@ public final class DocxToHtmlCli {
         ManifestMathSidecarRepository repository = mathmlManifest == null
                 ? ManifestMathSidecarRepository.empty()
                 : ManifestMathSidecarRepository.load(mathmlManifest);
+        // The summary record is appended after the output has been written, so the summary path must not be
+        // one of the files of the run: the input, the output, the manifest, or a sidecar the manifest names
+        // (read or not in this run). Checked before anything is patched, created or opened for writing.
+        Collection<Path> sidecarFiles = repository.sidecarFiles();
+        refuseSummaryJsonlOnAFileOfTheRun(patchSummaryJsonl, input, output, mathmlManifest, sidecarFiles,
+                "no file was written");
         if (!pruneConvertedOleAssets) {
+            Path outputParent = output.getParent();
+            if (outputParent != null) {
+                Files.createDirectories(outputParent);
+            }
             DocxMathPatchMain.PatchSummary summary = new DocxMathPatchMain(repository, patchLogLevel).patch(input, output);
             if (patchSummaryJsonl != null) {
+                // Again by file identity now that the output exists, in case the paths changed during the run.
+                refuseSummaryJsonlOnAFileOfTheRun(patchSummaryJsonl, input, output, mathmlManifest, sidecarFiles,
+                        "the output was written, the summary record was not");
                 appendPatchSummaryJsonlRecord(patchSummaryJsonl, input, output, mathmlManifest, summary);
             }
             System.out.print(renderPatchSummaryOutput(input, output, mathmlManifest, summary, patchSummaryJsonlStdout));
@@ -272,12 +281,6 @@ public final class DocxToHtmlCli {
         }
 
         // Opt-in: the default path above is not touched by this branch.
-        // The summary record is appended after the output has been published, so the summary path must not be
-        // one of the files of the run: the input, the output, the manifest, or a sidecar the manifest names
-        // (read or not in this run). Checked before anything is patched or opened for writing.
-        Collection<Path> sidecarFiles = repository.sidecarFiles();
-        refuseSummaryJsonlOnAFileOfTheRun(patchSummaryJsonl, input, output, mathmlManifest, sidecarFiles,
-                "no file was written");
         DocxMathPatchMain patcher = new DocxMathPatchMain(repository, patchLogLevel);
         DocxMathPatchMain.PatchSummary summary;
         try {
